@@ -12,7 +12,7 @@ def instruments_visible_to(user):
     qs = Instrument.objects.select_related("owner").prefetch_related(
         Prefetch(
             "verification_requests",
-            queryset=VerificationRequest.objects.order_by("-created_at"),
+            queryset=VerificationRequest.objects.order_by("-created_at", "-id"),
         )
     )
     if user.role in ("officer", "admin"):

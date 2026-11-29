@@ -1,0 +1,295 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import {
+  ArrowLeft, Loader2, AlertCircle, Search, CalendarClock, CheckCircle2, XCircle, Lock,
+} from "lucide-react";
+import api, { parseApiError } from "../../api";
+import StatusBadge from "../../components/StatusBadge";
+import StatusTimeline from "../../components/StatusTimeline";
+import InspectionPanel from "../../components/InspectionPanel";
+import { formatCapacity } from "../../constants/instrument";
+
+const ACTIONS = {
+  under_review:         { label: "Start Review",        icon: Search,        cls: "bg-[#1a3a6b] hover:bg-[#152f58] text-white" },
+  inspection_scheduled: { label: "Schedule Inspection", icon: CalendarClock, cls: "bg-purple-700 hover:bg-purple-800 text-white" },
+  approved:             { label: "Approve",             icon: CheckCircle2,  cls: "bg-green-700 hover:bg-green-800 text-white" },
+  rejected:             { label: "Reject",              icon: XCircle,       cls: "bg-white border border-red-300 text-red-700 hover:bg-red-50" },
+};
+
+const inputCls =
+  "w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-800 " +
+  "focus:border-[#1a3a6b] focus:outline-none focus:ring-2 focus:ring-[#1a3a6b]/20";
+
+// <input type="datetime-local"> wants local time without seconds/zone
+function toLocalInput(date) {
+  const d = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return d.toISOString().slice(0, 16);
+}
+
+// Default slot offered when scheduling: tomorrow, 10:00 local time
+function tomorrowAt10() {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  d.setHours(10, 0, 0, 0);
+  return d;
+}
+
+function Card({ title, children }) {
+  return (
+    <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow">
+      <h3 className="mb-4 text-lg font-semibold text-gray-800">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function Detail({ label, children }) {
+  return (
+    <>
+      <dt className="font-medium text-gray-500">{label}</dt>
+      <dd className="text-gray-800">{children || "—"}</dd>
+    </>
+  );
+}
+
+function ActionPanel({ vr, onDone }) {
+  const [action, setAction] = useState(null);
+  const [remarks, setRemarks] = useState("");
+  const [scheduledAt, setScheduledAt] = useState("");
+  const [location, setLocation] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+
+  const inspection = vr.inspection;
+  const approvalBlocked =
+    !inspection || inspection.status !== "completed" || inspection.result !== "pass";
+
+  const choose = (to) => {
+    setAction(to);
+    setError("");
+    setFieldErrors({});
+    if (to === "inspection_scheduled") {
+      setScheduledAt(toLocalInput(tomorrowAt10()));
+      setLocation(vr.instrument_detail?.location || "");
+    }
+  };
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    setFieldErrors({});
+    const body = { to_status: action, remarks };
+    if (action === "inspection_scheduled") {
+      body.scheduled_at = new Date(scheduledAt).toISOString();
+      body.location = location;
+    }
+    try {
+      const { data } = await api.post(`verification-requests/${vr.id}/transition/`, body);
+      setAction(null);
+      setRemarks("");
+      onDone(data);
+    } catch (err) {
+      const { message, fields } = parseApiError(err);
+      setError(fields.to_status || message);
+      setFieldErrors(fields);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (vr.allowed_transitions.length === 0) {
+    const closed = vr.status === "approved" || vr.status === "rejected";
+    return (
+      <p className="flex items-center gap-2 text-sm text-gray-500">
+        <Lock size={16} aria-hidden="true" />
+        {closed
+          ? "This request is closed. No further actions are possible."
+          : `Assigned to ${vr.assigned_officer_name}. Only they or an administrator can act on it.`}
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        {vr.allowed_transitions.map((to) => {
+          const { label, icon: Icon, cls } = ACTIONS[to];
+          const disabled = to === "approved" && approvalBlocked;
+          return (
+            <button key={to} onClick={() => choose(to)} disabled={disabled}
+              title={disabled ? "Complete the inspection with a PASS result first" : undefined}
+              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold
+                          disabled:cursor-not-allowed disabled:opacity-40 ${cls}
+                          ${action === to ? "ring-2 ring-offset-2 ring-[#f4a700]" : ""}`}>
+              <Icon size={16} aria-hidden="true" /> {label}
+            </button>
+          );
+        })}
+      </div>
+      {vr.allowed_transitions.includes("approved") && approvalBlocked && (
+        <p className="text-xs text-gray-500">
+          Approve unlocks once the inspection is completed with a PASS result.
+        </p>
+      )}
+
+      {action && (
+        <form onSubmit={submit} className="space-y-3 rounded-xl bg-gray-50 p-4">
+          <p className="text-sm font-semibold text-gray-800">{ACTIONS[action].label}</p>
+
+          {action === "inspection_scheduled" && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="sched-at" className="mb-1 block text-xs font-medium text-gray-600">
+                  Date &amp; time <span className="text-red-500">*</span>
+                </label>
+                <input id="sched-at" type="datetime-local" required value={scheduledAt}
+                  onChange={(e) => setScheduledAt(e.target.value)} className={inputCls} />
+                {fieldErrors.scheduled_at && <p className="mt-1 text-xs text-red-600">{fieldErrors.scheduled_at}</p>}
+              </div>
+              <div>
+                <label htmlFor="sched-loc" className="mb-1 block text-xs font-medium text-gray-600">Location</label>
+                <input id="sched-loc" value={location} onChange={(e) => setLocation(e.target.value)}
+                  placeholder="Inspection address" className={inputCls} />
+              </div>
+            </div>
+          )}
+
+          <div>
+            <label htmlFor="remarks" className="mb-1 block text-xs font-medium text-gray-600">
+              Remarks for the applicant {action === "rejected" && <span className="text-red-500">*</span>}
+            </label>
+            <textarea id="remarks" rows={3} value={remarks} required={action === "rejected"}
+              onChange={(e) => setRemarks(e.target.value)}
+              placeholder={action === "rejected" ? "Reason for rejection" : "Optional"}
+              className={inputCls} />
+            {fieldErrors.remarks && <p className="mt-1 text-xs text-red-600">{fieldErrors.remarks}</p>}
+          </div>
+
+          {error && (
+            <div role="alert" className="flex items-start gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+              <AlertCircle size={18} className="mt-0.5 shrink-0" /> <span>{error}</span>
+            </div>
+          )}
+
+          <div className="flex gap-2">
+            <button type="submit" disabled={busy}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#1a3a6b] px-5 py-2 text-sm
+                         font-semibold text-white hover:bg-[#152f58] disabled:opacity-60">
+              {busy && <Loader2 size={15} className="animate-spin" />} Confirm
+            </button>
+            <button type="button" onClick={() => setAction(null)}
+              className="rounded-lg px-4 py-2 text-sm text-gray-600 hover:bg-gray-200">
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
+export default function OfficerRequestDetail() {
+  const { id } = useParams();
+  const [state, setState] = useState({ id: null, vr: null, error: "" });
+
+  const fetchRequest = useCallback(
+    () => api.get(`verification-requests/${encodeURIComponent(id)}/`).then(({ data }) => data),
+    [id]
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchRequest()
+      .then((vr) => !cancelled && setState({ id, vr, error: "" }))
+      .catch((err) => !cancelled && setState({
+        id, vr: null,
+        error: err.response?.status === 404 ? "Request not found." : parseApiError(err).message,
+      }));
+    return () => { cancelled = true; };
+  }, [id, fetchRequest]);
+
+  const reload = () => fetchRequest().then((vr) => setState({ id, vr, error: "" }));
+
+  if (state.id !== id) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center gap-2 text-gray-500">
+        <Loader2 size={20} className="animate-spin" /> Loading request…
+      </div>
+    );
+  }
+
+  const { vr, error } = state;
+  const back = (
+    <Link to="/officer" className="inline-flex items-center gap-1 text-sm text-[#1a3a6b] hover:underline">
+      <ArrowLeft size={16} /> Back to Officer Desk
+    </Link>
+  );
+
+  if (error) {
+    return (
+      <div className="mx-auto max-w-5xl space-y-4 px-4 py-10">
+        {back}
+        <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-700">{error}</p>
+      </div>
+    );
+  }
+
+  const inst = vr.instrument_detail;
+  const canEditInspection = vr.allowed_transitions.length > 0;
+
+  return (
+    <div className="bg-gray-50 px-4 py-10">
+      <div className="mx-auto max-w-5xl space-y-6">
+        {back}
+
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-2xl font-bold text-[#1a3a6b]">{vr.reference}</h2>
+          <StatusBadge status={vr.status} />
+          <span className="text-sm text-gray-500">
+            Assigned to: {vr.assigned_officer_name || "Unassigned"}
+          </span>
+        </div>
+
+        <Card title="Actions">
+          <ActionPanel vr={vr} onDone={(data) => setState({ id, vr: data, error: "" })} />
+        </Card>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <Card title="Instrument">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+              <Detail label="Name">{inst.name}</Detail>
+              <Detail label="Category">{inst.category_display}</Detail>
+              <Detail label="Serial Number"><span className="font-mono">{inst.serial_number}</span></Detail>
+              <Detail label="Manufacturer">{inst.manufacturer}</Detail>
+              <Detail label="Model">{inst.model_number}</Detail>
+              <Detail label="Accuracy Class">{inst.accuracy_class && inst.accuracy_class_display}</Detail>
+              <Detail label="Capacity">{formatCapacity(inst)}</Detail>
+              <Detail label="Place of Use">{inst.location}</Detail>
+            </dl>
+          </Card>
+          <Card title="Applicant">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+              <Detail label="Name">{vr.applicant_name}</Detail>
+              <Detail label="Email">{vr.applicant_email}</Detail>
+              <Detail label="Submitted">{new Date(vr.created_at).toLocaleString()}</Detail>
+              <Detail label="Last Updated">{new Date(vr.updated_at).toLocaleString()}</Detail>
+            </dl>
+          </Card>
+        </div>
+
+        {vr.inspection && (
+          <Card title="Inspection">
+            <InspectionPanel inspection={vr.inspection} unit={inst.unit}
+              editable={canEditInspection} onChange={reload} />
+          </Card>
+        )}
+
+        <Card title="History">
+          <StatusTimeline history={vr.history} />
+        </Card>
+      </div>
+    </div>
+  );
+}

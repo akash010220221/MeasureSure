@@ -4,6 +4,8 @@ import { Search, Loader2, FileText } from "lucide-react";
 import api, { parseApiError } from "../api";
 import { useAuth } from "../context/AuthContext";
 import StatusBadge from "../components/StatusBadge";
+import StatusTimeline from "../components/StatusTimeline";
+import InspectionPanel from "../components/InspectionPanel";
 import { formatCapacity } from "../constants/instrument";
 
 export default function TrackStatus() {
@@ -137,7 +139,33 @@ export default function TrackStatus() {
               <dd>{new Date(result.created_at).toLocaleString()}</dd>
               <dt className="font-medium text-gray-500">Last Updated</dt>
               <dd>{new Date(result.updated_at).toLocaleString()}</dd>
+              {result.assigned_officer_name && (
+                <>
+                  <dt className="font-medium text-gray-500">Handling Officer</dt>
+                  <dd>{result.assigned_officer_name}</dd>
+                </>
+              )}
             </dl>
+
+            {isStaff && (
+              <Link to={`/officer/requests/${result.id}`}
+                className="mt-4 inline-block text-sm font-medium text-[#1a3a6b] hover:underline">
+                Open in Officer Desk →
+              </Link>
+            )}
+
+            {result.inspection && (
+              <div className="mt-6 border-t pt-5">
+                <h4 className="mb-3 font-semibold text-gray-800">Inspection</h4>
+                <InspectionPanel inspection={result.inspection}
+                  unit={result.instrument_detail?.unit} />
+              </div>
+            )}
+
+            <div className="mt-6 border-t pt-5">
+              <h4 className="mb-3 font-semibold text-gray-800">Progress</h4>
+              <StatusTimeline history={result.history} />
+            </div>
           </div>
         )}
 

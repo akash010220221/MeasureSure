@@ -1,5 +1,7 @@
-// Where each role lands after signing in (officer/admin dashboards come later)
+export const isStaffRole = (user) => user?.role === "officer" || user?.role === "admin";
+
+// Where each role lands after signing in
 export function homePathFor(user) {
   if (!user) return "/";
-  return user.role === "applicant" ? "/dashboard" : "/track";
+  return isStaffRole(user) ? "/officer" : "/dashboard";
 }

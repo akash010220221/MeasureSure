@@ -17,6 +17,10 @@ import ContactPage      from "./pages/ContactPage";
 import AboutPage        from "./pages/AboutPage";
 import NotFoundPage     from "./pages/NotFoundPage";
 import ApplicantDashboard from "./pages/ApplicantDashboard";
+import OfficerDesk        from "./pages/officer/OfficerDesk";
+import OfficerRequestDetail from "./pages/officer/OfficerRequestDetail";
+
+const STAFF = ["officer", "admin"];
 
 function Layout() {
   return (
@@ -50,6 +54,14 @@ function App() {
             } />
             <Route path="/track" element={
               <ProtectedRoute><TrackStatus /></ProtectedRoute>
+            } />
+
+            {/* Officers & administrators */}
+            <Route path="/officer" element={
+              <ProtectedRoute roles={STAFF}><OfficerDesk /></ProtectedRoute>
+            } />
+            <Route path="/officer/requests/:id" element={
+              <ProtectedRoute roles={STAFF}><OfficerRequestDetail /></ProtectedRoute>
             } />
 
             <Route path="*" element={<NotFoundPage />} />

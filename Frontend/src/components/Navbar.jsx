@@ -19,9 +19,15 @@ export default function Navbar() {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const isApplicant = !user || user.role === "applicant";
-  const navLinks = user?.role === "applicant"
-    ? [NAV_LINKS[0], { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard }, ...NAV_LINKS.slice(1)]
-    : NAV_LINKS;
+  const homeLink = !user ? null
+    : isApplicant
+      ? { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard }
+      : { label: "Officer Desk", to: "/officer", icon: LayoutDashboard };
+  const navLinks = homeLink ? [NAV_LINKS[0], homeLink, ...NAV_LINKS.slice(1)] : NAV_LINKS;
+  // Staff work from the Officer Desk; applicants track their own requests
+  const trackLink = isApplicant
+    ? { to: "/track", label: "Track Status" }
+    : { to: "/officer", label: "Officer Desk" };
 
   const handleLogout = async () => {
     setMenuOpen(false);
@@ -86,13 +92,13 @@ export default function Navbar() {
               </Link>
             )}
             <Link
-              to="/track"
+              to={trackLink.to}
               className="flex items-center gap-2 rounded border border-gray-400
                          px-4 py-2 text-sm font-medium text-gray-600
                          hover:bg-gray-100 transition-colors"
             >
               <Search size={15} />
-              {isApplicant ? "Track Status" : "All Requests"}
+              {trackLink.label}
             </Link>
             {user ? (
               <>
@@ -225,10 +231,10 @@ export default function Navbar() {
                   <FileText size={15}/> Apply Now
                 </Link>
               )}
-              <Link to="/track" onClick={() => setMenuOpen(false)}
+              <Link to={trackLink.to} onClick={() => setMenuOpen(false)}
                 className="flex items-center justify-center gap-2 rounded
                            border border-white py-2 text-sm text-white">
-                <Search size={15}/> {isApplicant ? "Track Status" : "All Requests"}
+                <Search size={15}/> {trackLink.label}
               </Link>
             </div>
           </div>

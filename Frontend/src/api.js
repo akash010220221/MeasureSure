@@ -87,10 +87,11 @@ export function parseApiError(err, fallback = "Something went wrong. Please try 
   if (!data || typeof data !== "object") return { message: fallback, fields: {} };
 
   const fields = {};
-  let message = data.detail || data.error || "";
+  const asText = (v) => (Array.isArray(v) ? v.join(" ") : v ? String(v) : "");
+  let message = asText(data.detail) || asText(data.error);
   for (const [key, value] of Object.entries(data)) {
     if (key === "detail" || key === "error") continue;
-    const text = Array.isArray(value) ? value.join(" ") : String(value);
+    const text = asText(value);
     if (key === "non_field_errors") message ||= text;
     else fields[key] = text;
   }
