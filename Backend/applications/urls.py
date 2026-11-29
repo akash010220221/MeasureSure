@@ -6,4 +6,6 @@ urlpatterns = [
     path("verification-requests/",          views.VerificationRequestList.as_view(),   name="vr-list"),
     path("verification-requests/<int:pk>/", views.VerificationRequestDetail.as_view(), name="vr-detail"),
     path("submit-verification/",            views.VerificationSubmit.as_view(),        name="submit-verification"),
+    path("instruments/<int:pk>/request-verification/",
+         views.InstrumentRequestVerification.as_view(), name="instrument-request-verification"),
 ]

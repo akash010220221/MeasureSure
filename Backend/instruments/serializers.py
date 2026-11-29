@@ -1,6 +1,8 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
+from applications.models import VerificationRequest
+
 from .models import Instrument
 
 INSTRUMENT_INPUT_FIELDS = [
@@ -38,3 +40,38 @@ class InstrumentSerializer(serializers.ModelSerializer):
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.message_dict)
         return attrs
+
+
+class InstrumentWithStatusSerializer(InstrumentSerializer):
+    """
+    Instrument + a summary of its most recent verification request.
+    The view must prefetch `verification_requests` ordered newest-first,
+    otherwise this costs one query per instrument.
+    """
+
+    latest_request   = serializers.SerializerMethodField()
+    has_open_request = serializers.SerializerMethodField()
+    request_count    = serializers.SerializerMethodField()
+
+    class Meta(InstrumentSerializer.Meta):
+        fields = [*InstrumentSerializer.Meta.fields, "latest_request", "has_open_request", "request_count"]
+
+    def _requests(self, obj):
+        return list(obj.verification_requests.all())
+
+    def get_latest_request(self, obj):
+        reqs = self._requests(obj)
+        if not reqs:
+            return None
+        r = reqs[0]
+        return {
+            "id": r.id, "reference": r.reference, "status": r.status,
+            "status_display": r.get_status_display(), "created_at": r.created_at,
+            "updated_at": r.updated_at,
+        }
+
+    def get_has_open_request(self, obj):
+        return any(r.status in VerificationRequest.OPEN_STATUSES for r in self._requests(obj))
+
+    def get_request_count(self, obj):
+        return len(self._requests(obj))

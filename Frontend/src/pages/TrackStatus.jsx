@@ -1,40 +1,29 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Search, Loader2, FileText } from "lucide-react";
 import api, { parseApiError } from "../api";
 import { useAuth } from "../context/AuthContext";
-import { STATUS_COLORS, formatStatus } from "../constants/status";
-
-function StatusBadge({ status }) {
-  return (
-    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_COLORS[status] || ""}`}>
-      {formatStatus(status)}
-    </span>
-  );
-}
-
-// "Max 150 kg, Min 0.4 kg, e = 0.02 kg" — drops trailing zeros from Decimal strings
-function formatCapacity({ max_capacity, min_capacity, scale_interval, unit }) {
-  const n = (v) => Number(v).toString();
-  const u = unit ? ` ${unit}` : "";
-  return [
-    max_capacity && `Max ${n(max_capacity)}${u}`,
-    min_capacity && `Min ${n(min_capacity)}${u}`,
-    scale_interval && `e = ${n(scale_interval)}${u}`,
-  ].filter(Boolean).join(", ");
-}
+import StatusBadge from "../components/StatusBadge";
+import { formatCapacity } from "../constants/instrument";
 
 export default function TrackStatus() {
   const { user } = useAuth();
   const isStaff = user.role === "officer" || user.role === "admin";
 
-  const [requestId, setRequestId] = useState("");
-  const [result, setResult] = useState(null);
+  // The selected request lives in the URL (?id=12) so it can be linked to
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeId = searchParams.get("id") || "";
+
+  const [requestId, setRequestId] = useState(activeId ? `VR-${activeId}` : "");
+  const [lookup, setLookup] = useState({ id: "", data: null, error: "" });
   const [requests, setRequests] = useState([]);
-  const [error, setError] = useState("");
   const [listError, setListError] = useState("");
-  const [loading, setLoading] = useState(false);
   const [listLoading, setListLoading] = useState(true);
+
+  const isCurrent = activeId && lookup.id === activeId;
+  const result = isCurrent ? lookup.data : null;
+  const error = isCurrent ? lookup.error : "";
+  const loading = Boolean(activeId) && !isCurrent;
 
   // Applicants get only their own requests; officers/admins get all (enforced by the API)
   useEffect(() => {
@@ -45,25 +34,32 @@ export default function TrackStatus() {
       .finally(() => setListLoading(false));
   }, []);
 
-  const handleSearch = async (e) => {
+  // Load the request named in the URL
+  useEffect(() => {
+    if (!activeId) return;
+    let cancelled = false;
+    api
+      .get(`verification-requests/${encodeURIComponent(activeId)}/`)
+      .then(({ data }) => !cancelled && setLookup({ id: activeId, data, error: "" }))
+      .catch((err) => !cancelled && setLookup({
+        id: activeId,
+        data: null,
+        error: err.response?.status === 404
+          ? "No request with that ID was found in your account."
+          : parseApiError(err).message,
+      }));
+    return () => { cancelled = true; };
+  }, [activeId]);
+
+  const showRequest = (id) => {
+    setRequestId(`VR-${id}`);
+    setSearchParams({ id: String(id) });
+  };
+
+  const handleSearch = (e) => {
     e.preventDefault();
     const id = requestId.trim().replace(/^VR-/i, "");
-    if (!id) return;
-    setError("");
-    setResult(null);
-    setLoading(true);
-    try {
-      const { data } = await api.get(`verification-requests/${encodeURIComponent(id)}/`);
-      setResult(data);
-    } catch (err) {
-      setError(
-        err.response?.status === 404
-          ? "No request with that ID was found in your account."
-          : parseApiError(err).message
-      );
-    } finally {
-      setLoading(false);
-    }
+    if (id) setSearchParams({ id });
   };
 
   return (
@@ -182,7 +178,7 @@ export default function TrackStatus() {
                 <tbody>
                   {requests.map((r) => (
                     <tr key={r.id}
-                      onClick={() => { setResult(r); setError(""); }}
+                      onClick={() => showRequest(r.id)}
                       className="cursor-pointer border-b last:border-0 hover:bg-gray-50">
                       <td className="py-2 pr-4 font-medium">{r.reference}</td>
                       <td className="py-2 pr-4">{r.instrument_detail?.name}</td>

@@ -1,0 +1,260 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  Scale, Clock, CheckCircle2, XCircle, FileText, RefreshCw, Loader2,
+  AlertCircle, ChevronRight,
+} from "lucide-react";
+import api, { parseApiError } from "../api";
+import { useAuth } from "../context/AuthContext";
+import StatusBadge from "../components/StatusBadge";
+import { formatCapacity } from "../constants/instrument";
+
+const OPEN_STATUSES = ["submitted", "under_review", "inspection_scheduled"];
+
+async function fetchDashboardData() {
+  const [inst, reqs] = await Promise.all([
+    api.get("instruments/"),
+    api.get("verification-requests/"),
+  ]);
+  return { instruments: inst.data, requests: reqs.data };
+}
+
+// Number in the text ink; the icon + label carry the meaning, colour is secondary
+function StatTile({ icon: Icon, label, value, iconClass }) {
+  return (
+    <div className="flex items-center gap-4 rounded-2xl border border-gray-100 bg-white p-5 shadow">
+      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${iconClass}`}>
+        <Icon size={22} aria-hidden="true" />
+      </div>
+      <div>
+        <p className="text-2xl font-bold tabular-nums text-gray-900">{value}</p>
+        <p className="text-sm text-gray-500">{label}</p>
+      </div>
+    </div>
+  );
+}
+
+export default function ApplicantDashboard() {
+  const { user } = useAuth();
+  const [instruments, setInstruments] = useState([]);
+  const [requests, setRequests] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [busyId, setBusyId] = useState(null);   // instrument being re-submitted
+  const [notice, setNotice] = useState(null);   // { type: "success" | "error", text }
+
+  const applyData = useCallback(({ instruments, requests }) => {
+    setInstruments(instruments);
+    setRequests(requests);
+    setLoadError("");
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchDashboardData()
+      .then((data) => !cancelled && applyData(data))
+      .catch((err) => !cancelled && setLoadError(parseApiError(err).message))
+      .finally(() => !cancelled && setLoading(false));
+    return () => { cancelled = true; };
+  }, [applyData]);
+
+  const reload = () =>
+    fetchDashboardData()
+      .then(applyData)
+      .catch((err) => setLoadError(parseApiError(err).message));
+
+  const requestReverification = async (instrument) => {
+    setBusyId(instrument.id);
+    setNotice(null);
+    try {
+      const { data } = await api.post(`instruments/${instrument.id}/request-verification/`);
+      setNotice({
+        type: "success",
+        text: `Re-verification requested for ${instrument.name}. Reference ${data.reference}.`,
+      });
+      await reload();
+    } catch (err) {
+      const { message, fields } = parseApiError(err);
+      setNotice({ type: "error", text: fields.serial_number || message });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const count = (pred) => requests.filter(pred).length;
+  const stats = [
+    { label: "Instruments registered", value: instruments.length, icon: Scale,
+      iconClass: "bg-[#1a3a6b]/10 text-[#1a3a6b]" },
+    { label: "Requests in progress", value: count((r) => OPEN_STATUSES.includes(r.status)),
+      icon: Clock, iconClass: "bg-amber-100 text-amber-700" },
+    { label: "Approved", value: count((r) => r.status === "approved"),
+      icon: CheckCircle2, iconClass: "bg-green-100 text-green-700" },
+    { label: "Rejected", value: count((r) => r.status === "rejected"),
+      icon: XCircle, iconClass: "bg-red-100 text-red-700" },
+  ];
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center gap-2 text-gray-500">
+        <Loader2 size={20} className="animate-spin" /> Loading your dashboard…
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-gray-50 px-4 py-10">
+      <div className="mx-auto max-w-6xl space-y-8">
+
+        {/* ── Header ── */}
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="text-2xl font-bold text-[#1a3a6b]">
+              Welcome, {user.first_name || user.username}
+            </h2>
+            <p className="text-sm text-gray-500">
+              Your instruments and verification applications at a glance.
+            </p>
+          </div>
+          <Link to="/submit"
+            className="flex items-center gap-2 rounded-lg bg-[#f4a700] px-5 py-2.5 text-sm
+                       font-bold text-[#1a3a6b] hover:bg-[#e09900]">
+            <FileText size={16} /> Register New Instrument
+          </Link>
+        </div>
+
+        {loadError && (
+          <div role="alert" className="flex items-start gap-2 rounded-lg bg-red-50 p-4 text-sm text-red-700">
+            <AlertCircle size={18} className="mt-0.5 shrink-0" />
+            <span>{loadError}</span>
+          </div>
+        )}
+
+        {/* ── Stat tiles ── */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {stats.map((s) => <StatTile key={s.label} {...s} />)}
+        </div>
+
+        {notice && (
+          <div role="status"
+            className={`flex items-start gap-2 rounded-lg p-4 text-sm ${
+              notice.type === "success" ? "bg-green-50 text-green-800" : "bg-red-50 text-red-700"}`}>
+            {notice.type === "success"
+              ? <CheckCircle2 size={18} className="mt-0.5 shrink-0" />
+              : <AlertCircle size={18} className="mt-0.5 shrink-0" />}
+            <span>{notice.text}</span>
+          </div>
+        )}
+
+        {/* ── My instruments ── */}
+        <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow">
+          <h3 className="mb-4 text-lg font-semibold text-gray-800">My Instruments</h3>
+          {instruments.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 py-8 text-center">
+              <Scale size={36} className="text-gray-300" />
+              <p className="text-sm text-gray-500">
+                You haven't registered any instruments yet.
+              </p>
+              <Link to="/submit"
+                className="rounded-lg bg-[#1a3a6b] px-5 py-2 text-sm font-medium text-white
+                           hover:bg-[#152f58]">
+                Apply for your first verification
+              </Link>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-left text-sm">
+                <thead>
+                  <tr className="border-b text-xs uppercase text-gray-400">
+                    <th className="pb-2 pr-4">Instrument</th>
+                    <th className="pb-2 pr-4">Serial No.</th>
+                    <th className="pb-2 pr-4">Capacity</th>
+                    <th className="pb-2 pr-4">Latest Request</th>
+                    <th className="pb-2 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {instruments.map((inst) => (
+                    <tr key={inst.id} className="border-b align-top last:border-0">
+                      <td className="py-3 pr-4">
+                        <p className="font-medium text-gray-800">{inst.name}</p>
+                        <p className="text-xs text-gray-500">
+                          {inst.category_display}
+                          {inst.accuracy_class && ` · ${inst.accuracy_class_display}`}
+                        </p>
+                      </td>
+                      <td className="py-3 pr-4 font-mono text-xs text-gray-700">{inst.serial_number}</td>
+                      <td className="py-3 pr-4 text-gray-600">{formatCapacity(inst) || "—"}</td>
+                      <td className="py-3 pr-4">
+                        {inst.latest_request ? (
+                          <Link to={`/track?id=${inst.latest_request.id}`}
+                            className="group inline-flex flex-col gap-1">
+                            <StatusBadge status={inst.latest_request.status} />
+                            <span className="text-xs text-gray-500 group-hover:underline">
+                              {inst.latest_request.reference} ·{" "}
+                              {new Date(inst.latest_request.created_at).toLocaleDateString()}
+                            </span>
+                          </Link>
+                        ) : (
+                          <span className="text-gray-400">No requests</span>
+                        )}
+                      </td>
+                      <td className="py-3 text-right">
+                        {inst.has_open_request ? (
+                          <span className="text-xs text-gray-400">Request in progress</span>
+                        ) : (
+                          <button
+                            onClick={() => requestReverification(inst)}
+                            disabled={busyId !== null}
+                            className="inline-flex items-center gap-1.5 rounded-lg border
+                                       border-[#1a3a6b] px-3 py-1.5 text-xs font-medium
+                                       text-[#1a3a6b] hover:bg-[#1a3a6b]/5 disabled:opacity-50">
+                            {busyId === inst.id
+                              ? <Loader2 size={14} className="animate-spin" />
+                              : <RefreshCw size={14} />}
+                            {inst.request_count ? "Request Re-verification" : "Request Verification"}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        {/* ── Recent requests ── */}
+        <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow">
+          <div className="mb-4 flex items-center justify-between">
+            <h3 className="text-lg font-semibold text-gray-800">Recent Requests</h3>
+            {requests.length > 0 && (
+              <Link to="/track" className="text-sm font-medium text-[#1a3a6b] hover:underline">
+                View all
+              </Link>
+            )}
+          </div>
+          {requests.length === 0 ? (
+            <p className="text-sm text-gray-400">No requests yet.</p>
+          ) : (
+            <ul className="divide-y">
+              {requests.slice(0, 5).map((r) => (
+                <li key={r.id}>
+                  <Link to={`/track?id=${r.id}`}
+                    className="flex items-center gap-4 py-3 hover:bg-gray-50">
+                    <span className="w-16 shrink-0 font-medium text-gray-800">{r.reference}</span>
+                    <span className="flex-1 truncate text-gray-600">{r.instrument_detail?.name}</span>
+                    <StatusBadge status={r.status} />
+                    <span className="hidden w-24 text-right text-xs text-gray-500 sm:block">
+                      {new Date(r.updated_at).toLocaleDateString()}
+                    </span>
+                    <ChevronRight size={16} className="text-gray-300" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

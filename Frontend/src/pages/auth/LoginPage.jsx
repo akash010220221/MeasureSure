@@ -3,6 +3,7 @@ import { LogIn, Eye, EyeOff, Loader2, AlertCircle, CheckCircle } from "lucide-re
 import { useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { parseApiError } from "../../api";
+import { homePathFor } from "../../constants/roles";
 
 const inputClass =
   "w-full rounded-lg border border-gray-300 px-4 py-2.5 text-gray-800 " +
@@ -12,7 +13,8 @@ export default function LoginPage() {
   const { login, user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const redirectTo = location.state?.from || "/";
+  // Back to the page that sent us here, else the role's home page
+  const fromPath = location.state?.from;
   const justRegistered = location.state?.registered;
 
   const [form, setForm] = useState({ email: location.state?.email || "", password: "" });
@@ -20,7 +22,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  if (user) return <Navigate to={redirectTo} replace />;
+  if (user) return <Navigate to={fromPath || homePathFor(user)} replace />;
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
@@ -29,8 +31,8 @@ export default function LoginPage() {
     setError("");
     setLoading(true);
     try {
-      await login(form.email.trim(), form.password);
-      navigate(redirectTo, { replace: true });
+      const loggedIn = await login(form.email.trim(), form.password);
+      navigate(fromPath || homePathFor(loggedIn), { replace: true });
     } catch (err) {
       const status = err.response?.status;
       setError(

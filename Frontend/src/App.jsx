@@ -16,6 +16,7 @@ import TrackStatus      from "./pages/TrackStatus";
 import ContactPage      from "./pages/ContactPage";
 import AboutPage        from "./pages/AboutPage";
 import NotFoundPage     from "./pages/NotFoundPage";
+import ApplicantDashboard from "./pages/ApplicantDashboard";
 
 function Layout() {
   return (
@@ -41,6 +42,9 @@ function App() {
             <Route path="/register" element={<RegisterPage />} />
 
             {/* Logged-in only */}
+            <Route path="/dashboard" element={
+              <ProtectedRoute roles={["applicant"]}><ApplicantDashboard /></ProtectedRoute>
+            } />
             <Route path="/submit" element={
               <ProtectedRoute roles={["applicant"]}><VerificationForm /></ProtectedRoute>
             } />

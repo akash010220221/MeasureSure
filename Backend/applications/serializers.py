@@ -5,6 +5,7 @@ from instruments.models import Instrument
 from instruments.serializers import INSTRUMENT_INPUT_FIELDS, InstrumentSerializer
 
 from .models import VerificationRequest
+from .services import open_verification_request
 
 
 class VerificationRequestSerializer(serializers.ModelSerializer):
@@ -62,26 +63,9 @@ class VerificationSubmissionSerializer(InstrumentSerializer):
                 )
                 if instrument is None:
                     instrument = Instrument.objects.create(owner=applicant, **validated_data)
-                elif instrument.owner_id != applicant.id:
-                    raise serializers.ValidationError({
-                        "serial_number": ["This serial number is already registered to another "
-                                         "account. Please contact the Legal Metrology office."],
-                    })
-
-                open_request = instrument.verification_requests.filter(
-                    status__in=VerificationRequest.OPEN_STATUSES
-                ).first()
-                if open_request:
-                    raise serializers.ValidationError({
-                        "serial_number": [f"This instrument already has an open request "
-                                         f"({open_request.reference}). Track it instead of "
-                                         f"submitting again."],
-                    })
-
-                return VerificationRequest.objects.create(applicant=applicant, instrument=instrument)
+                return open_verification_request(applicant, instrument)
         except IntegrityError:
-            # Two submissions raced past the checks above
+            # Two applicants registered the same new serial at the same moment
             raise serializers.ValidationError({
-                "serial_number": ["This instrument was just submitted. Please refresh and check "
-                                 "your requests."],
+                "serial_number": ["This serial number was just registered. Please try again."],
             })

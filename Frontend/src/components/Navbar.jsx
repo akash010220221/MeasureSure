@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Scale, Menu, X, LogIn, LogOut, UserPlus, Home,
-  Info, Wrench, Phone, FileText, Search, UserCircle
+  Info, Wrench, Phone, FileText, Search, UserCircle, LayoutDashboard
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
@@ -19,6 +19,9 @@ export default function Navbar() {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const isApplicant = !user || user.role === "applicant";
+  const navLinks = user?.role === "applicant"
+    ? [NAV_LINKS[0], { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard }, ...NAV_LINKS.slice(1)]
+    : NAV_LINKS;
 
   const handleLogout = async () => {
     setMenuOpen(false);
@@ -149,7 +152,7 @@ export default function Navbar() {
       {/* ── Main navigation bar ───────────────────────────────────────── */}
       <nav className="bg-[#1a3a6b] px-4">
         <div className="mx-auto hidden max-w-7xl items-center md:flex">
-          {NAV_LINKS.map(({ label, to, icon: Icon }) => (
+          {navLinks.map(({ label, to, icon: Icon }) => (
             <Link
               key={to}
               to={to}
@@ -177,7 +180,7 @@ export default function Navbar() {
         {/* Mobile nav links */}
         {menuOpen && (
           <div className="border-t border-blue-700 py-2 md:hidden">
-            {NAV_LINKS.map(({ label, to, icon: Icon }) => (
+            {navLinks.map(({ label, to, icon: Icon }) => (
               <Link
                 key={to}
                 to={to}
