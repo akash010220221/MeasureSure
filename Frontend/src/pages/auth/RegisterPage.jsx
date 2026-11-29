@@ -39,7 +39,6 @@ export default function RegisterPage() {
 
   const [form, setForm] = useState(EMPTY);
   const [agreed, setAgreed] = useState(false);
-  const [smsOptIn, setSmsOptIn] = useState(false);
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -86,7 +85,7 @@ export default function RegisterPage() {
 
     setLoading(true);
     try {
-      await register({ ...form, email: form.email.trim(), preferred_language: lang, sms_notifications: smsOptIn });
+      await register({ ...form, email: form.email.trim(), preferred_language: lang });
       // The account must be verified by email before the first sign-in
       setRegisteredEmail(form.email.trim().toLowerCase());
     } catch (err) {
@@ -170,12 +169,6 @@ export default function RegisterPage() {
                 required: true, autoComplete: "new-password",
               })}
             </Field>
-
-            <label className="flex items-start gap-2 text-sm text-gray-600 cursor-pointer">
-              <input type="checkbox" className="mt-0.5 rounded"
-                checked={smsOptIn} onChange={(e) => setSmsOptIn(e.target.checked)} />
-              <span>{t("Send me SMS updates about my applications on the phone number above")}</span>
-            </label>
 
             <label className="flex items-start gap-2 text-sm text-gray-600 cursor-pointer">
               <input type="checkbox" className="mt-0.5 rounded"

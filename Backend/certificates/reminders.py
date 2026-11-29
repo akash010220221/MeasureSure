@@ -13,9 +13,8 @@ from django.conf import settings
 from django.db import IntegrityError
 
 from applications.models import VerificationRequest
-from notifications.events import expiry_reminder_content, expiry_reminder_sms
+from notifications.events import expiry_reminder_content
 from notifications.mailer import send_email_now
-from notifications.sms import send_sms_now
 
 from .models import Certificate, CertificateReminder
 
@@ -100,9 +99,6 @@ def send_due_reminders(today, dry_run=False):
         if ok:
             _record(cert, item.stage)
             sent.append(item)
-            # SMS is a bonus channel: its success doesn't decide whether the stage is done
-            send_sms_now(f"certificate_expiry_{item.stage}", cert.request.applicant,
-                         expiry_reminder_sms(cert, item.stage, item.days_left), request=cert.request)
         else:
             failed.append(item)  # not recorded: retried on the next run
     return sent, failed, due

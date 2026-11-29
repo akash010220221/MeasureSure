@@ -1,7 +1,7 @@
 """
 Notification events — one function per thing that happens in the workflow.
-Each builds the email (and, for the important ones, a short SMS) in the
-recipient's preferred language and queues it; sending happens after commit.
+Each builds the email in the recipient's preferred language and queues it;
+sending happens after commit.
 """
 
 from django.conf import settings
@@ -9,7 +9,6 @@ from django.utils import timezone
 
 from .i18n import lang_of, tr
 from .mailer import EmailContent, queue_email
-from .sms import queue_sms
 
 
 def _name(user):
@@ -60,20 +59,16 @@ def request_submitted(vr):
         action_label=t("Track your application"), action_url=_track_url(vr),
         outro=t("We will email you whenever the status of your application changes."),
     ), request=vr)
-    queue_sms("request_submitted", user,
-              t("MeasureSure: Application {ref} received. Track it at {url}",
-                ref=vr.reference, url=_track_url(vr)), request=vr)
 
 
 def status_changed(vr, to_status, remarks=""):
-    """Email (and SMS) the applicant about a status change made by an officer."""
+    """Email the applicant about a status change made by an officer."""
     user = vr.applicant
     L = lang_of(user)
     t = lambda s, **k: tr(L, s, **k)  # noqa: E731
     base = [(t("Reference"), vr.reference), (t("Instrument"), _instrument(vr, L))]
     track = dict(action_label=t("View application"), action_url=_track_url(vr))
     note = t("Officer's remarks: {remarks}", remarks=remarks) if remarks else ""
-    sms = ""
 
     if to_status == "under_review":
         content = EmailContent(
@@ -83,7 +78,6 @@ def status_changed(vr, to_status, remarks=""):
             details=base + [(t("Handling officer"), _name(vr.assigned_officer))],
             note=note, **track,
         )
-        sms = t("MeasureSure: {ref} is now under review by an officer.", ref=vr.reference)
 
     elif to_status == "inspection_scheduled":
         insp = vr.inspection
@@ -101,8 +95,6 @@ def status_changed(vr, to_status, remarks=""):
                     "remove any existing seals before the inspection."),
             **track,
         )
-        sms = t("MeasureSure: Inspection for {ref} on {when} at {place}. Keep the instrument available.",
-                ref=vr.reference, when=_when(insp.scheduled_at), place=insp.location or "-")
 
     elif to_status == "approved":
         cert = vr.certificate
@@ -124,9 +116,6 @@ def status_changed(vr, to_status, remarks=""):
                     url=f"{settings.FRONTEND_URL}/verify-certificate", date=_date(cert.valid_until)),
             tone="success",
         )
-        sms = t("MeasureSure: {ref} approved. Certificate {cert} valid till {date}. Download: {url}",
-                ref=vr.reference, cert=cert.certificate_number, date=_date(cert.valid_until),
-                url=_track_url(vr))
 
     elif to_status == "rejected":
         content = EmailContent(
@@ -139,13 +128,10 @@ def status_changed(vr, to_status, remarks=""):
                     "from your dashboard."),
             tone="danger", **track,
         )
-        sms = t("MeasureSure: {ref} was not approved. See the reason at {url}",
-                ref=vr.reference, url=_track_url(vr))
     else:
         return
 
     queue_email(f"status_{to_status}", user, content, request=vr)
-    queue_sms(f"status_{to_status}", user, sms, request=vr)
 
 
 def certificate_revoked(cert):
@@ -167,9 +153,6 @@ def certificate_revoked(cert):
         outro=t("If you believe this is a mistake, please contact the Legal Metrology office."),
         tone="danger",
     ), request=vr)
-    queue_sms("certificate_revoked", user,
-              t("MeasureSure: Certificate {cert} has been revoked. Details: {url}",
-                cert=cert.certificate_number, url=_track_url(vr)), request=vr)
 
 
 # ── Officers ────────────────────────────────────────────────────────────────
@@ -197,9 +180,6 @@ def officer_assigned(vr, officer, previous, by):
             details=details,
             action_label=t("Open in Officer Desk"), action_url=_officer_url(vr),
         ), request=vr)
-        queue_sms("officer_assigned", officer,
-                  t("MeasureSure: {ref} has been assigned to you. Open: {url}",
-                    ref=vr.reference, url=_officer_url(vr)), request=vr)
 
     if previous is not None and previous != by and previous != officer:
         L = lang_of(previous)
@@ -261,17 +241,6 @@ def _expires_when(t, days_left):
     return t("in {n} days", n=days_left)
 
 
-def expiry_reminder_sms(cert, stage, days_left):
-    """SMS text for an expiry reminder (sent by the same daily job)."""
-    L = lang_of(cert.request.applicant)
-    t = lambda s, **k: tr(L, s, **k)  # noqa: E731
-    if stage == "expired":
-        return t("MeasureSure: Certificate {cert} has expired. Apply for re-verification: {url}",
-                 cert=cert.certificate_number, url=_dashboard_url())
-    return t("MeasureSure: Certificate {cert} expires {when} ({date}). Apply for re-verification: {url}",
-             cert=cert.certificate_number, when=_expires_when(t, days_left),
-             date=_date(cert.valid_until), url=_dashboard_url())
-
 
 # -- Phase 2: withdraw, reschedule, payment -----------------------------------
 
@@ -302,9 +271,6 @@ def request_withdrawn(vr, reason=""):
                      (t("Applicant"), _name(vr.applicant))],
             note=t("Reason given: {reason}", reason=reason) if reason else "", tone="warning",
         ), request=vr)
-        queue_sms("request_withdrawn_officer", officer,
-                  t("MeasureSure: {ref} was withdrawn by the applicant. No action needed.",
-                    ref=vr.reference), request=vr)
 
 
 def inspection_rescheduled(vr, old_time, reason=""):
@@ -328,10 +294,6 @@ def inspection_rescheduled(vr, old_time, reason=""):
         note=t("Reason: {reason}", reason=reason) if reason else "",
         action_label=t("View application"), action_url=_track_url(vr), tone="warning",
     ), request=vr)
-    queue_sms("inspection_rescheduled", user,
-              t("MeasureSure: Inspection for {ref} moved to {when} at {place}.",
-                ref=vr.reference, when=_when(insp.scheduled_at), place=insp.location or "-"),
-              request=vr)
 
 
 def payment_reviewed(vr, action, note=""):
@@ -348,7 +310,6 @@ def payment_reviewed(vr, action, note=""):
                      (t("Payment reference"), vr.payment_reference)],
             tone="success",
         )
-        sms = t("MeasureSure: Fee payment of {amount} for {ref} confirmed.", amount=amount, ref=vr.reference)
     elif action == "reject":
         content = EmailContent(
             subject=t("Fee payment for {ref} could not be confirmed", ref=vr.reference),
@@ -359,8 +320,6 @@ def payment_reviewed(vr, action, note=""):
                      (t("Reference you entered"), vr.payment_reference)],
             note=t("Officer's note: {note}", note=note) if note else "", tone="danger",
         )
-        sms = t("MeasureSure: Payment for {ref} could not be confirmed. Please check and resubmit: {url}",
-                ref=vr.reference, url=_track_url(vr))
     else:  # waive
         content = EmailContent(
             subject=t("Fee waived for {ref}", ref=vr.reference),
@@ -369,8 +328,6 @@ def payment_reviewed(vr, action, note=""):
             details=[(t("Reference"), vr.reference)],
             note=t("Note: {note}", note=note) if note else "", tone="success",
         )
-        sms = t("MeasureSure: The fee for {ref} has been waived.", ref=vr.reference)
     content.action_label = t("View application")
     content.action_url = _track_url(vr)
     queue_email(f"payment_{action}", user, content, request=vr)
-    queue_sms(f"payment_{action}", user, sms, request=vr)

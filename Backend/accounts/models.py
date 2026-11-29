@@ -38,12 +38,9 @@ class User(AbstractUser):
         ENGLISH = "en", "English"
         HINDI   = "hi", "हिन्दी (Hindi)"
 
-    # Language for emails and SMS (the website remembers its own choice too)
+    # Language for emails (the website remembers its own choice too)
     preferred_language = models.CharField(max_length=5, choices=Language.choices,
                                           default=Language.ENGLISH)
-    # Opt-in: SMS updates go to `phone` only when this is on
-    sms_notifications = models.BooleanField(default=False)
-
     # Role field — default is always applicant
     role = models.CharField(
         max_length=20,

@@ -8,8 +8,8 @@ import { inputClass } from "../constants/forms";
 import { useT } from "../i18n";
 
 const PROFILE_FIELDS = ["first_name", "last_name", "username", "phone", "organization",
-  "preferred_language", "sms_notifications"];
-const DEFAULTS = { preferred_language: "en", sms_notifications: false };
+  "preferred_language"];
+const DEFAULTS = { preferred_language: "en" };
 
 function Message({ msg }) {
   const { t } = useT();
@@ -101,7 +101,7 @@ function ProfileForm() {
         <legend className="px-1 text-sm font-semibold text-gray-700">{t("Notifications")}</legend>
         <div className="flex flex-wrap items-center gap-3">
           <label htmlFor="pf-preferred_language" className="text-sm text-gray-700">
-            {t("Language for emails and SMS")}
+            {t("Language for emails")}
           </label>
           <select id="pf-preferred_language" name="preferred_language" value={form.preferred_language}
             onChange={change}
@@ -110,16 +110,6 @@ function ProfileForm() {
             <option value="hi">हिन्दी (Hindi)</option>
           </select>
         </div>
-        <label className="flex items-start gap-2 text-sm text-gray-700">
-          <input type="checkbox" className="mt-0.5 rounded" checked={form.sms_notifications}
-            onChange={(e) => { setForm({ ...form, sms_notifications: e.target.checked }); setMsg(null); }} />
-          <span>
-            {t("Send me SMS updates on my phone number")}
-            <span className="block text-xs text-gray-500">
-              {t("Inspection dates, approvals, payment updates and certificate expiry reminders.")}
-            </span>
-          </span>
-        </label>
       </fieldset>
       <button type="submit" disabled={busy || !dirty}
         className="inline-flex items-center gap-2 rounded-lg bg-[#1a3a6b] px-5 py-2.5 text-sm font-semibold

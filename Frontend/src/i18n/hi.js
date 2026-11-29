@@ -211,7 +211,6 @@ const HI = {
   "Min. 8 characters": "कम से कम 8 अक्षर",
   "Confirm Password": "पासवर्ड की पुष्टि करें",
   "Re-enter password": "पासवर्ड फिर से लिखें",
-  "Send me SMS updates about my applications on the phone number above": "ऊपर दिए फ़ोन नंबर पर मेरे आवेदनों की SMS सूचनाएँ भेजें",
   "I agree to the": "मैं इनसे सहमत हूँ:",
   "and": "और",
   "Please accept the Terms of Use and Privacy Policy.": "कृपया उपयोग की शर्तें और गोपनीयता नीति स्वीकार करें।",
@@ -258,10 +257,7 @@ const HI = {
   "Member since": "सदस्यता की तिथि:",
   ". Your email address and role can only be changed by an administrator.": "। आपका ईमेल पता और भूमिका केवल व्यवस्थापक बदल सकते हैं।",
   "Notifications": "सूचनाएँ",
-  "Language for emails and SMS": "ईमेल और SMS की भाषा",
-  "Send me SMS updates on my phone number": "मेरे फ़ोन नंबर पर SMS सूचनाएँ भेजें",
-  "Inspection dates, approvals, payment updates and certificate expiry reminders.":
-    "निरीक्षण की तिथियाँ, स्वीकृतियाँ, भुगतान अपडेट और प्रमाणपत्र की वैधता समाप्ति के अनुस्मारक।",
+  "Language for emails": "ईमेल की भाषा",
 
   // ── applicant dashboard ──
   "Welcome,": "स्वागत है,",

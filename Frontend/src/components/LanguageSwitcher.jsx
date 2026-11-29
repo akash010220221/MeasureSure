@@ -5,7 +5,7 @@ import api from "../api";
 
 /**
  * English / हिन्दी toggle. For a signed-in user the choice is also saved to the
- * profile, so emails and SMS use the same language; on sign-in the site
+ * profile, so emails use the same language; on sign-in the site
  * switches to the language saved in the profile.
  */
 export default function LanguageSwitcher({ className = "" }) {

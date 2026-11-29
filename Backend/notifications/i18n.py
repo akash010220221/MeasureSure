@@ -1,5 +1,5 @@
 """
-Translations for emails and SMS.
+Translations for emails.
 
 The English text is the key: `tr("hi", "Reference")` → "संदर्भ संख्या".
 A missing Hindi entry falls back to English, so nothing ever breaks.
@@ -209,36 +209,4 @@ HI = {
     "1 hour": "1 घंटे",
     "{n} hours": "{n} घंटे",
     "{n} days": "{n} दिन",
-
-    # ── SMS ──
-    "MeasureSure: Application {ref} received. Track it at {url}":
-        "MeasureSure: आवेदन {ref} प्राप्त हुआ। स्थिति देखें: {url}",
-    "MeasureSure: {ref} is now under review by an officer.":
-        "MeasureSure: {ref} की अधिकारी द्वारा समीक्षा शुरू हो गई है।",
-    "MeasureSure: Inspection for {ref} on {when} at {place}. Keep the instrument available.":
-        "MeasureSure: {ref} का निरीक्षण {when} को {place} पर होगा। उपकरण उपलब्ध रखें।",
-    "MeasureSure: {ref} approved. Certificate {cert} valid till {date}. Download: {url}":
-        "MeasureSure: {ref} स्वीकृत। प्रमाणपत्र {cert} {date} तक मान्य। डाउनलोड: {url}",
-    "MeasureSure: {ref} was not approved. See the reason at {url}":
-        "MeasureSure: {ref} स्वीकृत नहीं हुआ। कारण देखें: {url}",
-    "MeasureSure: Certificate {cert} has been revoked. Details: {url}":
-        "MeasureSure: प्रमाणपत्र {cert} रद्द कर दिया गया है। विवरण: {url}",
-    "MeasureSure: {ref} has been assigned to you. Open: {url}":
-        "MeasureSure: {ref} आपको आवंटित किया गया है। खोलें: {url}",
-    "MeasureSure: Certificate {cert} has expired. Apply for re-verification: {url}":
-        "MeasureSure: प्रमाणपत्र {cert} की वैधता समाप्त हो गई है। पुनः सत्यापन के लिए आवेदन करें: {url}",
-    "MeasureSure: Certificate {cert} expires {when} ({date}). Apply for re-verification: {url}":
-        "MeasureSure: प्रमाणपत्र {cert} की वैधता {when} ({date}) समाप्त होगी। पुनः सत्यापन के लिए आवेदन करें: {url}",
-    "MeasureSure: {ref} was withdrawn by the applicant. No action needed.":
-        "MeasureSure: {ref} आवेदक द्वारा वापस ले लिया गया। कोई कार्रवाई आवश्यक नहीं।",
-    "MeasureSure: Inspection for {ref} moved to {when} at {place}.":
-        "MeasureSure: {ref} का निरीक्षण अब {when} को {place} पर होगा।",
-    "MeasureSure: Fee payment of {amount} for {ref} confirmed.":
-        "MeasureSure: {ref} के लिए {amount} के शुल्क भुगतान की पुष्टि हुई।",
-    "MeasureSure: Payment for {ref} could not be confirmed. Please check and resubmit: {url}":
-        "MeasureSure: {ref} के भुगतान की पुष्टि नहीं हो सकी। कृपया जाँच कर फिर से जमा करें: {url}",
-    "MeasureSure: The fee for {ref} has been waived.":
-        "MeasureSure: {ref} का शुल्क माफ़ कर दिया गया है।",
-    "MeasureSure test SMS. If you received this, SMS notifications work.":
-        "MeasureSure परीक्षण SMS। यदि यह संदेश मिला है, तो SMS सूचनाएँ काम कर रही हैं।",
 }
