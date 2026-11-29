@@ -1,3 +1,5 @@
+import { msg } from "../i18n";
+
 // Mirrors VerificationRequest.STATUS_CHOICES in the Django backend
 export const STATUS_COLORS = {
   submitted: "bg-yellow-100 text-yellow-800",
@@ -12,6 +14,16 @@ export const STATUS_COLORS = {
 export const CLOSED_STATUSES = ["approved", "rejected", "withdrawn"];
 
 export const formatStatus = (status) => status?.replace(/_/g, " ").toUpperCase() ?? "";
+
+// Human labels (translated with t() where shown)
+export const STATUS_LABELS = {
+  submitted: msg("Submitted"),
+  under_review: msg("Under Review"),
+  inspection_scheduled: msg("Inspection Scheduled"),
+  approved: msg("Approved"),
+  rejected: msg("Rejected"),
+  withdrawn: msg("Withdrawn"),
+};
 
 // Certificate status → badge colour (always shown with its label + icon)
 export const CERT_STATUS_COLORS = {

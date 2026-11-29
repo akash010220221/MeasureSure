@@ -70,4 +70,6 @@ jobs:
           cache-dependency-path: Frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - name: Every translated string has Hindi text
+        run: npm run i18n:check
       - run: npm run build

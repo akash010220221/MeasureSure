@@ -1,8 +1,10 @@
 import { Link } from "react-router-dom";
 import { Scale, Mail, Phone, MapPin } from "lucide-react";
 import { SITE, addressLines } from "../constants/site";
+import { useT } from "../i18n";
 
 export default function Footer() {
+  const { t } = useT();
   return (
     <footer className="bg-[#0d2240] text-blue-200">
 
@@ -18,35 +20,30 @@ export default function Footer() {
                 <Scale size={22} className="text-[#1a3a6b]" />
               </div>
               <div>
-                <p className="font-bold text-white">MeasureSure</p>
+                <p className="font-bold text-white">{t("MeasureSure")}</p>
                 <p className="text-xs text-blue-300">{SITE.authority}</p>
               </div>
             </div>
-            <p className="text-sm leading-relaxed text-blue-300">
-              Official portal for online verification and certification of
-              weighing and measuring instruments under the Legal Metrology Act.
-            </p>
+            <p className="text-sm leading-relaxed text-blue-300">{t("Official portal for online verification and certification of weighing and measuring instruments under the Legal Metrology Act.")}</p>
           </div>
 
           {/* Col 2 — Quick Links */}
           <div>
             <h4 className="mb-4 border-b border-blue-700 pb-2 text-sm
-                           font-semibold uppercase tracking-wider text-white">
-              Quick Links
-            </h4>
+                           font-semibold uppercase tracking-wider text-white">{t("Quick Links")}</h4>
             <ul className="space-y-2 text-sm">
               {[
-                { label: "Home",             to: "/" },
-                { label: "About the System", to: "/about" },
-                { label: "Services",         to: "/services" },
-                { label: "Apply for Verification", to: "/submit" },
-                { label: "Track Application", to: "/track" },
-                { label: "Contact Us",       to: "/contact" },
+                { label: t("Home"),             to: "/" },
+                { label: t("About the System"), to: "/about" },
+                { label: t("Services"),         to: "/services" },
+                { label: t("Apply for Verification"), to: "/submit" },
+                { label: t("Track Application"), to: "/track" },
+                { label: t("Contact Us"),       to: "/contact" },
               ].map(({ label, to }) => (
                 <li key={to}>
                   <Link to={to}
                     className="hover:text-[#f4a700] transition-colors">
-                    › {label}
+                    › {t(label)}
                   </Link>
                 </li>
               ))}
@@ -56,21 +53,19 @@ export default function Footer() {
           {/* Col 3 — User Portals */}
           <div>
             <h4 className="mb-4 border-b border-blue-700 pb-2 text-sm
-                           font-semibold uppercase tracking-wider text-white">
-              User Portals
-            </h4>
+                           font-semibold uppercase tracking-wider text-white">{t("User Portals")}</h4>
             <ul className="space-y-2 text-sm">
               {[
-                { label: "Applicant Login",  to: "/login" },
-                { label: "New Registration", to: "/register" },
-                { label: "Officer Login",    to: "/login" },
-                { label: "Admin Panel",      to: "/login" },
-                { label: "Certificate Verification", to: "/verify-certificate" },
+                { label: t("Applicant Login"),  to: "/login" },
+                { label: t("New Registration"), to: "/register" },
+                { label: t("Officer Login"),    to: "/login" },
+                { label: t("Admin Panel"),      to: "/login" },
+                { label: t("Certificate Verification"), to: "/verify-certificate" },
               ].map(({ label, to }) => (
-                <li key={label}>
+                <li key={t(label)}>
                   <Link to={to}
                     className="hover:text-[#f4a700] transition-colors">
-                    › {label}
+                    › {t(label)}
                   </Link>
                 </li>
               ))}
@@ -80,9 +75,7 @@ export default function Footer() {
           {/* Col 4 — Contact */}
           <div>
             <h4 className="mb-4 border-b border-blue-700 pb-2 text-sm
-                           font-semibold uppercase tracking-wider text-white">
-              Contact Us
-            </h4>
+                           font-semibold uppercase tracking-wider text-white">{t("Contact Us")}</h4>
             <ul className="space-y-3 text-sm">
               {SITE.address && (
                 <li className="flex items-start gap-2">
@@ -101,7 +94,7 @@ export default function Footer() {
                 </li>
               )}
               <li>
-                <Link to="/contact" className="text-[#f4a700] hover:underline">Send us a message</Link>
+                <Link to="/contact" className="text-[#f4a700] hover:underline">{t("Send us a message")}</Link>
               </li>
             </ul>
           </div>
@@ -113,8 +106,7 @@ export default function Footer() {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center
                         justify-between gap-2 text-xs text-blue-400">
           <p>
-            © {new Date().getFullYear()} MeasureSure. All rights reserved.
-          </p>
+            © {new Date().getFullYear()}{" "}{t("MeasureSure. All rights reserved.")}</p>
           <div className="flex flex-wrap gap-4">
             {["Privacy Policy", "Terms of Use", "Disclaimer", "Sitemap",
               "Accessibility"].map((item) => (
@@ -124,8 +116,7 @@ export default function Footer() {
               </Link>
             ))}
           </div>
-          <p>
-            Last Updated: {new Date().toLocaleDateString("en-IN", {
+          <p>{t("Last Updated:")}{" "}{new Date().toLocaleDateString("en-IN", {
               day: "2-digit", month: "long", year: "numeric"
             })}
           </p>

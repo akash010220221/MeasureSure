@@ -6,15 +6,18 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { SITE } from "../constants/site";
+import LanguageSwitcher from "./LanguageSwitcher";
+import { useT, msg } from "../i18n";
 
 const NAV_LINKS = [
-  { label: "Home",     to: "/",         icon: Home },
-  { label: "About",    to: "/about",    icon: Info },
-  { label: "Services", to: "/services", icon: Wrench },
-  { label: "Contact",  to: "/contact",  icon: Phone },
+  { label: msg("Home"),     to: "/",         icon: Home },
+  { label: msg("About"),    to: "/about",    icon: Info },
+  { label: msg("Services"), to: "/services", icon: Wrench },
+  { label: msg("Contact"),  to: "/contact",  icon: Phone },
 ];
 
 export default function Navbar() {
+  const { t } = useT();
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
@@ -22,19 +25,19 @@ export default function Navbar() {
   const isApplicant = !user || user.role === "applicant";
   const homeLink = !user ? null
     : isApplicant
-      ? { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard }
-      : { label: "Officer Desk", to: "/officer", icon: LayoutDashboard };
+      ? { label: t("Dashboard"), to: "/dashboard", icon: LayoutDashboard }
+      : { label: t("Officer Desk"), to: "/officer", icon: LayoutDashboard };
   const staffLinks = [
-    ...(user && !isApplicant ? [{ label: "Analytics", to: "/analytics", icon: BarChart3 }] : []),
-    ...(user?.role === "admin" ? [{ label: "Manage Users", to: "/manage/users", icon: Users }] : []),
+    ...(user && !isApplicant ? [{ label: t("Analytics"), to: "/analytics", icon: BarChart3 }] : []),
+    ...(user?.role === "admin" ? [{ label: t("Manage Users"), to: "/manage/users", icon: Users }] : []),
   ];
   const navLinks = homeLink
     ? [NAV_LINKS[0], homeLink, ...staffLinks, ...NAV_LINKS.slice(1)]
     : NAV_LINKS;
   // Staff work from the Officer Desk; applicants track their own requests
   const trackLink = isApplicant
-    ? { to: "/track", label: "Track Status" }
-    : { to: "/officer", label: "Officer Desk" };
+    ? { to: "/track", label: t("Track Status") }
+    : { to: "/officer", label: t("Officer Desk") };
 
   const handleLogout = async () => {
     setMenuOpen(false);
@@ -53,9 +56,9 @@ export default function Navbar() {
         <div className="mx-auto flex max-w-7xl items-center justify-between">
           <span>{SITE.authority}</span>
           <div className="flex items-center gap-4">
-            <a href="#main-content" className="hover:text-white hover:underline">Skip to main content</a>
+            <a href="#main-content" className="hover:text-white hover:underline">{t("Skip to main content")}</a>
             <span aria-hidden="true">|</span>
-            <span className="font-semibold text-white">English</span>
+            <LanguageSwitcher />
           </div>
         </div>
       </div>
@@ -73,12 +76,8 @@ export default function Navbar() {
               <p className="text-xs font-medium text-gray-500 uppercase tracking-widest">
                 {SITE.authority}
               </p>
-              <h1 className="text-lg font-bold leading-tight text-[#1a3a6b]">
-                MeasureSure
-              </h1>
-              <p className="text-xs text-gray-500">
-                Online Verification System for Weighing &amp; Measuring Instruments
-              </p>
+              <h1 className="text-lg font-bold leading-tight text-[#1a3a6b]">{t("MeasureSure")}</h1>
+              <p className="text-xs text-gray-500">{t("Online Verification System for Weighing & Measuring Instruments")}</p>
             </div>
           </Link>
 
@@ -91,9 +90,7 @@ export default function Navbar() {
                            px-4 py-2 text-sm font-medium text-[#1a3a6b]
                            hover:bg-[#1a3a6b] hover:text-white transition-colors"
               >
-                <FileText size={15} />
-                Apply Now
-              </Link>
+                <FileText size={15} />{t("Apply Now")}</Link>
             )}
             <Link
               to={trackLink.to}
@@ -102,11 +99,11 @@ export default function Navbar() {
                          hover:bg-gray-100 transition-colors"
             >
               <Search size={15} />
-              {trackLink.label}
+              {t(trackLink.label)}
             </Link>
             {user ? (
               <>
-                <Link to="/profile" title="My profile"
+                <Link to="/profile" title={t("My profile")}
                   className="flex items-center gap-2 rounded border-l border-gray-200 pl-3 pr-2 py-1
                              hover:bg-gray-50">
                   <UserCircle size={28} className="text-[#1a3a6b]" />
@@ -114,7 +111,7 @@ export default function Navbar() {
                     <p className="text-sm font-semibold text-[#1a3a6b]">
                       {user.first_name || user.username}
                     </p>
-                    <p className="text-xs text-gray-500">{user.role_display} · Profile</p>
+                    <p className="text-xs text-gray-500">{t(user.role_display)}{" "}{t("· Profile")}</p>
                   </div>
                 </Link>
                 <button
@@ -123,9 +120,7 @@ export default function Navbar() {
                              px-4 py-2 text-sm font-medium text-red-600
                              hover:bg-red-50 transition-colors"
                 >
-                  <LogOut size={15} />
-                  Sign Out
-                </button>
+                  <LogOut size={15} />{t("Sign Out")}</button>
               </>
             ) : (
               <>
@@ -135,18 +130,14 @@ export default function Navbar() {
                              px-4 py-2 text-sm font-medium text-white
                              hover:bg-[#152f58] transition-colors"
                 >
-                  <LogIn size={15} />
-                  Sign In
-                </Link>
+                  <LogIn size={15} />{t("Sign In")}</Link>
                 <Link
                   to="/register"
                   className="flex items-center gap-2 rounded bg-[#f4a700]
                              px-4 py-2 text-sm font-bold text-[#1a3a6b]
                              hover:bg-[#e09900] transition-colors"
                 >
-                  <UserPlus size={15} />
-                  Register
-                </Link>
+                  <UserPlus size={15} />{t("Register")}</Link>
               </>
             )}
           </div>
@@ -176,13 +167,13 @@ export default function Navbar() {
                           }`}
             >
               <Icon size={15} />
-              {label}
+              {t(label)}
             </Link>
           ))}
 
           {(SITE.helpline || SITE.hours) && (
             <div className="ml-auto flex items-center gap-1 py-3 text-xs text-blue-300">
-              {SITE.helpline && <><span>Helpline:</span><span className="font-semibold text-white">{SITE.helpline}</span></>}
+              {SITE.helpline && <><span>{t("Helpline:")}</span><span className="font-semibold text-white">{SITE.helpline}</span></>}
               {SITE.helpline && SITE.hours && <span className="mx-2">|</span>}
               {SITE.hours && <span>{SITE.hours}</span>}
             </div>
@@ -200,52 +191,46 @@ export default function Navbar() {
                 className="flex items-center gap-2 px-4 py-3 text-sm text-blue-100
                            hover:bg-blue-700 hover:text-white"
               >
-                <Icon size={16} /> {label}
+                <Icon size={16} /> {t(label)}
               </Link>
             ))}
             <div className="mt-2 flex flex-col gap-2 border-t border-blue-700 px-4 pt-3 pb-2">
               {user ? (
                 <>
-                  <p className="text-center text-sm text-blue-100">
-                    Signed in as <span className="font-semibold text-white">
-                      {user.first_name || user.username}</span> ({user.role_display})
+                  <p className="text-center text-sm text-blue-100">{t("Signed in as")}{" "}<span className="font-semibold text-white">
+                      {user.first_name || user.username}</span> ({t(user.role_display)})
                   </p>
                   <Link to="/profile" onClick={() => setMenuOpen(false)}
                     className="flex items-center justify-center gap-2 rounded border border-white
                                py-2 text-sm text-white">
-                    <UserCircle size={15} /> My Profile
-                  </Link>
+                    <UserCircle size={15} />{" "}{t("My Profile")}</Link>
                   <button onClick={handleLogout}
                     className="flex items-center justify-center gap-2 rounded
                                bg-white py-2 text-sm font-medium text-red-600">
-                    <LogOut size={15}/> Sign Out
-                  </button>
+                    <LogOut size={15}/>{" "}{t("Sign Out")}</button>
                 </>
               ) : (
                 <>
                   <Link to="/login"    onClick={() => setMenuOpen(false)}
                     className="flex items-center justify-center gap-2 rounded
                                bg-white py-2 text-sm font-medium text-[#1a3a6b]">
-                    <LogIn size={15}/> Sign In
-                  </Link>
+                    <LogIn size={15}/>{" "}{t("Sign In")}</Link>
                   <Link to="/register" onClick={() => setMenuOpen(false)}
                     className="flex items-center justify-center gap-2 rounded
                                bg-[#f4a700] py-2 text-sm font-bold text-[#1a3a6b]">
-                    <UserPlus size={15}/> Register
-                  </Link>
+                    <UserPlus size={15}/>{" "}{t("Register")}</Link>
                 </>
               )}
               {isApplicant && (
                 <Link to="/submit" onClick={() => setMenuOpen(false)}
                   className="flex items-center justify-center gap-2 rounded
                              border border-white py-2 text-sm text-white">
-                  <FileText size={15}/> Apply Now
-                </Link>
+                  <FileText size={15}/>{" "}{t("Apply Now")}</Link>
               )}
               <Link to={trackLink.to} onClick={() => setMenuOpen(false)}
                 className="flex items-center justify-center gap-2 rounded
                            border border-white py-2 text-sm text-white">
-                <Search size={15}/> {trackLink.label}
+                <Search size={15}/> {t(trackLink.label)}
               </Link>
             </div>
           </div>

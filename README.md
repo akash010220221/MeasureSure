@@ -20,7 +20,8 @@ httpOnly cookie).
 | Inspection | Schedule / reschedule, record readings, **MPE calculated automatically** for weighing instruments (OIML R 76; ×2 for in-service inspection), PASS/FAIL, seal number |
 | Certificates | Issued on approval, PDF with QR code, public verification page, revoke, expiry reminders by email (30 and 7 days before, and after expiry) |
 | Fees | Fee per instrument category (set in Django admin); inspection can't be scheduled until the fee is confirmed or waived |
-| Notifications | Email at every status change, assignment, reschedule, payment decision; log of every email in Django admin |
+| Notifications | Email at every status change, assignment, reschedule, payment decision; **SMS** for the important ones (opt-in, Fast2SMS or Twilio); logs of every email and SMS in Django admin |
+| Languages | **English and Hindi** — switch in the top bar; applicant and public pages, emails and SMS follow the user's language (officer/admin pages are English) |
 | Reports | Analytics dashboard (KPIs, monthly trend, officer workload, expiring certificates) and CSV exports for Excel |
 
 ## Project layout
@@ -87,6 +88,12 @@ Optional but recommended — **email** (without it, emails are printed in the
 | `SUPPORT_EMAIL` | where contact-form messages go |
 
 Check it with `python manage.py send_test_email you@example.com`.
+
+Optional — **SMS** (users opt in on their profile; without a provider, SMS are printed in the
+`runserver` terminal): set `SMS_BACKEND=fast2sms` with `FAST2SMS_API_KEY` (India) or
+`SMS_BACKEND=twilio` with the `TWILIO_*` keys, then `python manage.py send_test_sms 98765 43210`.
+Indian commercial SMS need TRAI DLT registration of the sender ID and message templates
+(the texts are in `Backend/notifications/i18n.py`).
 Every other setting (certificate validity, reminder days, upload limits, rate
 limits, payment instructions…) is listed with comments in
 [Backend/.env.example](Backend/.env.example). **Restart `runserver` after
@@ -129,7 +136,7 @@ Output goes to `Backend\logs\expiry_reminders.log`. On Linux use cron.
 
 ```powershell
 cd Backend;  venv\Scripts\activate;  python manage.py test      # backend tests
-cd Frontend; npm run lint;  npm run build                        # frontend
+cd Frontend; npm run lint;  npm run i18n:check;  npm run build   # frontend
 ```
 GitHub Actions runs all of these on every push and pull request.
 
@@ -138,6 +145,7 @@ GitHub Actions runs all of these on every push and pull request.
 | Command | Purpose |
 |---|---|
 | `send_test_email <address>` | check SMTP settings |
+| `send_test_sms <mobile> [--hindi]` | check SMS settings |
 | `send_expiry_reminders [--dry-run] [--today YYYY-MM-DD]` | daily expiry reminders |
 | `issue_missing_certificates` | issue certificates for requests approved before certificates existed |
 
@@ -182,3 +190,9 @@ MPE bands follow OIML R 76-1 (non-automatic weighing instruments): 0.5e / 1e /
 1.5e by load band and accuracy class; in-service inspection allows twice that.
 Certificate validity defaults to 12 months (`CERTIFICATE_VALIDITY_MONTHS`).
 Check both against the rules that apply in your state before going live.
+
+## Adding or changing text (Hindi)
+UI text is written in English inside `t("…")` (or `msg("…")` for constants outside
+components); the Hindi goes in [Frontend/src/i18n/hi.js](Frontend/src/i18n/hi.js) under
+the same English key. `npm run i18n:check` (also in CI) lists anything untranslated.
+Email and SMS texts work the same way in [Backend/notifications/i18n.py](Backend/notifications/i18n.py).

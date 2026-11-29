@@ -9,6 +9,7 @@ import { useAuth } from "../context/AuthContext";
 import StatusBadge from "../components/StatusBadge";
 import { CertificateStatusBadge, DownloadCertificateButton, ExpiryText } from "../components/CertificateCard";
 import { formatCapacity } from "../constants/instrument";
+import { useT } from "../i18n";
 
 const OPEN_STATUSES = ["submitted", "under_review", "inspection_scheduled"];
 
@@ -22,6 +23,7 @@ async function fetchDashboardData() {
 
 // Number in the text ink; the icon + label carry the meaning, colour is secondary
 function StatTile({ icon: Icon, label, value, iconClass }) {
+  const { t } = useT();
   return (
     <div className="flex items-center gap-4 rounded-2xl border border-gray-100 bg-white p-5 shadow">
       <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${iconClass}`}>
@@ -29,13 +31,14 @@ function StatTile({ icon: Icon, label, value, iconClass }) {
       </div>
       <div>
         <p className="text-2xl font-bold tabular-nums text-gray-900">{value}</p>
-        <p className="text-sm text-gray-500">{label}</p>
+        <p className="text-sm text-gray-500">{t(label)}</p>
       </div>
     </div>
   );
 }
 
 export default function ApplicantDashboard() {
+  const { t } = useT();
   const { user } = useAuth();
   const [instruments, setInstruments] = useState([]);
   const [requests, setRequests] = useState([]);
@@ -71,7 +74,7 @@ export default function ApplicantDashboard() {
       const { data } = await api.post(`instruments/${instrument.id}/request-verification/`);
       setNotice({
         type: "success",
-        text: `Re-verification requested for ${instrument.name}. Reference ${data.reference}.`,
+        text: t("Re-verification requested for {name}. Reference {ref}.", { name: instrument.name, ref: data.reference }),
       });
       await reload();
     } catch (err) {
@@ -84,21 +87,20 @@ export default function ApplicantDashboard() {
 
   const count = (pred) => requests.filter(pred).length;
   const stats = [
-    { label: "Instruments registered", value: instruments.length, icon: Scale,
+    { label: t("Instruments registered"), value: instruments.length, icon: Scale,
       iconClass: "bg-[#1a3a6b]/10 text-[#1a3a6b]" },
-    { label: "Requests in progress", value: count((r) => OPEN_STATUSES.includes(r.status)),
+    { label: t("Requests in progress"), value: count((r) => OPEN_STATUSES.includes(r.status)),
       icon: Clock, iconClass: "bg-amber-100 text-amber-700" },
-    { label: "Approved", value: count((r) => r.status === "approved"),
+    { label: t("Approved"), value: count((r) => r.status === "approved"),
       icon: CheckCircle2, iconClass: "bg-green-100 text-green-700" },
-    { label: "Rejected", value: count((r) => r.status === "rejected"),
+    { label: t("Rejected"), value: count((r) => r.status === "rejected"),
       icon: XCircle, iconClass: "bg-red-100 text-red-700" },
   ];
 
   if (loading) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center gap-2 text-gray-500">
-        <Loader2 size={20} className="animate-spin" /> Loading your dashboard…
-      </div>
+        <Loader2 size={20} className="animate-spin" />{" "}{t("Loading your dashboard…")}</div>
     );
   }
 
@@ -109,18 +111,14 @@ export default function ApplicantDashboard() {
         {/* ── Header ── */}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-bold text-[#1a3a6b]">
-              Welcome, {user.first_name || user.username}
+            <h2 className="text-2xl font-bold text-[#1a3a6b]">{t("Welcome,")}{" "}{user.first_name || user.username}
             </h2>
-            <p className="text-sm text-gray-500">
-              Your instruments and verification applications at a glance.
-            </p>
+            <p className="text-sm text-gray-500">{t("Your instruments and verification applications at a glance.")}</p>
           </div>
           <Link to="/submit"
             className="flex items-center gap-2 rounded-lg bg-[#f4a700] px-5 py-2.5 text-sm
                        font-bold text-[#1a3a6b] hover:bg-[#e09900]">
-            <FileText size={16} /> Register New Instrument
-          </Link>
+            <FileText size={16} />{" "}{t("Register New Instrument")}</Link>
         </div>
 
         {loadError && (
@@ -132,7 +130,7 @@ export default function ApplicantDashboard() {
 
         {/* ── Stat tiles ── */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {stats.map((s) => <StatTile key={s.label} {...s} />)}
+          {stats.map((s) => <StatTile key={t(s.label)} {...s} />)}
         </div>
 
         {notice && (
@@ -142,36 +140,32 @@ export default function ApplicantDashboard() {
             {notice.type === "success"
               ? <CheckCircle2 size={18} className="mt-0.5 shrink-0" />
               : <AlertCircle size={18} className="mt-0.5 shrink-0" />}
-            <span>{notice.text}</span>
+            <span>{t(notice.text)}</span>
           </div>
         )}
 
         {/* ── My instruments ── */}
         <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow">
-          <h3 className="mb-4 text-lg font-semibold text-gray-800">My Instruments</h3>
+          <h3 className="mb-4 text-lg font-semibold text-gray-800">{t("My Instruments")}</h3>
           {instruments.length === 0 ? (
             <div className="flex flex-col items-center gap-3 py-8 text-center">
               <Scale size={36} className="text-gray-300" />
-              <p className="text-sm text-gray-500">
-                You haven't registered any instruments yet.
-              </p>
+              <p className="text-sm text-gray-500">{t("You haven't registered any instruments yet.")}</p>
               <Link to="/submit"
                 className="rounded-lg bg-[#1a3a6b] px-5 py-2 text-sm font-medium text-white
-                           hover:bg-[#152f58]">
-                Apply for your first verification
-              </Link>
+                           hover:bg-[#152f58]">{t("Apply for your first verification")}</Link>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[820px] text-left text-sm">
                 <thead>
                   <tr className="border-b text-xs uppercase text-gray-400">
-                    <th className="pb-2 pr-4">Instrument</th>
-                    <th className="pb-2 pr-4">Serial No.</th>
-                    <th className="pb-2 pr-4">Capacity</th>
-                    <th className="pb-2 pr-4">Latest Request</th>
-                    <th className="pb-2 pr-4">Certificate</th>
-                    <th className="pb-2 text-right">Action</th>
+                    <th className="pb-2 pr-4">{t("Instrument")}</th>
+                    <th className="pb-2 pr-4">{t("Serial No.")}</th>
+                    <th className="pb-2 pr-4">{t("Capacity")}</th>
+                    <th className="pb-2 pr-4">{t("Latest Request")}</th>
+                    <th className="pb-2 pr-4">{t("Certificate")}</th>
+                    <th className="pb-2 text-right">{t("Action")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -180,7 +174,7 @@ export default function ApplicantDashboard() {
                       <td className="py-3 pr-4">
                         <p className="font-medium text-gray-800">{inst.name}</p>
                         <p className="text-xs text-gray-500">
-                          {inst.category_display}
+                          {t(inst.category_display)}
                           {inst.accuracy_class && ` · ${inst.accuracy_class_display}`}
                         </p>
                       </td>
@@ -197,19 +191,18 @@ export default function ApplicantDashboard() {
                             </span>
                           </Link>
                         ) : (
-                          <span className="text-gray-400">No requests</span>
+                          <span className="text-gray-400">{t("No requests")}</span>
                         )}
                       </td>
                       <td className="py-3 pr-4">
                         {inst.current_certificate ? (
                           <div className="flex flex-col items-start gap-1">
                             <CertificateStatusBadge status={inst.current_certificate.status}
-                              label={inst.current_certificate.status_display} />
+                              label={t(inst.current_certificate.status_display)} />
                             <span className="font-mono text-xs text-gray-600">
                               {inst.current_certificate.certificate_number}
                             </span>
-                            <span className="text-xs text-gray-500">
-                              until {new Date(inst.current_certificate.valid_until).toLocaleDateString()}
+                            <span className="text-xs text-gray-500">{t("until")}{" "}{new Date(inst.current_certificate.valid_until).toLocaleDateString()}
                             </span>
                             <ExpiryText certificate={inst.current_certificate} className="text-xs" />
                             <DownloadCertificateButton certificate={inst.current_certificate} compact />
@@ -220,7 +213,7 @@ export default function ApplicantDashboard() {
                       </td>
                       <td className="py-3 text-right">
                         {inst.has_open_request ? (
-                          <span className="text-xs text-gray-400">Request in progress</span>
+                          <span className="text-xs text-gray-400">{t("Request in progress")}</span>
                         ) : (
                           <button
                             onClick={() => requestReverification(inst)}
@@ -231,7 +224,7 @@ export default function ApplicantDashboard() {
                             {busyId === inst.id
                               ? <Loader2 size={14} className="animate-spin" />
                               : <RefreshCw size={14} />}
-                            {inst.request_count ? "Request Re-verification" : "Request Verification"}
+                            {inst.request_count ? t("Request Re-verification") : t("Request Verification")}
                           </button>
                         )}
                       </td>
@@ -246,15 +239,13 @@ export default function ApplicantDashboard() {
         {/* ── Recent requests ── */}
         <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow">
           <div className="mb-4 flex items-center justify-between">
-            <h3 className="text-lg font-semibold text-gray-800">Recent Requests</h3>
+            <h3 className="text-lg font-semibold text-gray-800">{t("Recent Requests")}</h3>
             {requests.length > 0 && (
-              <Link to="/track" className="text-sm font-medium text-[#1a3a6b] hover:underline">
-                View all
-              </Link>
+              <Link to="/track" className="text-sm font-medium text-[#1a3a6b] hover:underline">{t("View all")}</Link>
             )}
           </div>
           {requests.length === 0 ? (
-            <p className="text-sm text-gray-400">No requests yet.</p>
+            <p className="text-sm text-gray-400">{t("No requests yet.")}</p>
           ) : (
             <ul className="divide-y">
               {requests.slice(0, 5).map((r) => (
