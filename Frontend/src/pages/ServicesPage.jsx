@@ -45,10 +45,10 @@ export default function ServicesPage() {
   return (
     <div className="min-h-screen bg-canvas">
       <PageHeader eyebrow={t("What we offer")} title={t("Services")} subtitle={t("Everything you need to get a weighing or measuring instrument verified - online.")} />
-      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-6 py-14 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="stagger mx-auto grid max-w-6xl grid-cols-1 gap-6 px-6 py-14 sm:grid-cols-2 lg:grid-cols-4">
         {SERVICES.map(({ icon: Icon, title, desc, to, cta }) => (
-          <div key={t(title)} className="flex flex-col rounded-xl border border-line bg-white p-6 shadow-sm">
-            <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-ink">
+          <div key={t(title)} className="card card-hover spotlight group flex flex-col p-6">
+            <div className="icon-pop mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-ink">
               <Icon size={20} className="text-accent" aria-hidden="true" />
             </div>
             <h3 className="mb-2 font-bold text-ink">{t(title)}</h3>

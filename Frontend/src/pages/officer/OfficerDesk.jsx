@@ -147,7 +147,7 @@ export default function OfficerDesk() {
                     <th className="pb-2">Submitted</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="stagger">
                   {rows.map((r) => (
                     <tr key={r.id} tabIndex={0}
                       onClick={() => navigate(`/officer/requests/${r.id}`)}

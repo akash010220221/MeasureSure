@@ -246,7 +246,7 @@ export default function TrackStatus() {
                     <th className="pb-2">{t("Date")}</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="stagger">
                   {requests.map((r) => (
                     <tr key={r.id}
                       onClick={() => showRequest(r.id)}

@@ -65,8 +65,8 @@ export default function ContactPage() {
         {cards.length > 0 && (
           <div className="space-y-6">
             {cards.map(({ icon: Icon, title, lines }) => (
-              <div key={t(title)} className="flex items-start gap-4 rounded-xl border border-line bg-white p-5 shadow-sm">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink">
+              <div key={t(title)} className="card card-hover spotlight group flex items-start gap-4 p-5">
+                <div className="icon-pop flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink">
                   <Icon size={18} className="text-accent" />
                 </div>
                 <div>

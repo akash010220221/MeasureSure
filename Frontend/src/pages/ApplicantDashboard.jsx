@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import CountUp from "../components/ui/CountUp";
 import {
   Scale, Clock, CheckCircle2, XCircle, FileText, RefreshCw, Loader2,
   AlertCircle, ChevronRight,
@@ -26,12 +27,12 @@ async function fetchDashboardData() {
 function StatTile({ icon: Icon, label, value, iconClass }) {
   const { t } = useT();
   return (
-    <div className="card card-hover flex items-center gap-4 p-5">
-      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${iconClass}`}>
+    <div className="card card-hover spotlight group flex items-center gap-4 p-5">
+      <div className={`icon-pop flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${iconClass}`}>
         <Icon size={22} aria-hidden="true" />
       </div>
       <div>
-        <p className="font-display text-2xl font-bold tabular-nums text-ink">{value}</p>
+        <p className="font-display text-2xl font-bold tabular-nums text-ink"><CountUp value={value} /></p>
         <p className="text-sm text-slate-500">{t(label)}</p>
       </div>
     </div>
@@ -129,7 +130,7 @@ export default function ApplicantDashboard() {
         )}
 
         {/* ── Stat tiles ── */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {stats.map((s) => <StatTile key={t(s.label)} {...s} />)}
         </div>
 
@@ -168,7 +169,7 @@ export default function ApplicantDashboard() {
                     <th className="pb-2 text-right">{t("Action")}</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="stagger">
                   {instruments.map((inst) => (
                     <tr key={inst.id} className="border-b align-top last:border-0">
                       <td className="py-3 pr-4">
@@ -247,7 +248,7 @@ export default function ApplicantDashboard() {
           {requests.length === 0 ? (
             <p className="text-sm text-slate-400">{t("No requests yet.")}</p>
           ) : (
-            <ul className="divide-y">
+            <ul className="stagger divide-y">
               {requests.slice(0, 5).map((r) => (
                 <li key={r.id}>
                   <Link to={`/track?id=${r.id}`}

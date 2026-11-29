@@ -25,7 +25,7 @@ const PERIODS = [3, 6, 12, 24];
 
 function Tile({ icon: Icon, label, value, hint }) {
   return (
-    <div className="rounded-xl border border-line bg-white p-5 shadow-card">
+    <div className="card card-hover spotlight p-5">
       <div className="flex items-center gap-2 text-sm text-slate-500">
         <Icon size={16} aria-hidden="true" /> {label}
       </div>
@@ -211,7 +211,7 @@ export default function AnalyticsPage() {
           <Loading label="Loading…"><div className="space-y-6"><SkeletonTiles /><div className="card p-6"><SkeletonRows rows={6} cols={4} /></div></div></Loading>
         ) : d && (
           <div className={`space-y-6 ${loading ? "opacity-60" : ""}`}>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Tile icon={Inbox} label={`Submitted (last ${months} months)`} value={k.submitted}
                 hint={`${k.open_now} open now · ${k.unassigned_open} unassigned`} />
               <Tile icon={CheckCircle2} label="Approval rate"

@@ -59,7 +59,7 @@ export default function Footer() {
             <ul className="mt-4 space-y-2.5 text-sm">
               {col.links.map((l) => (
                 <li key={l.to + l.label}>
-                  <Link to={l.to} className="transition-colors hover:text-white">{t(l.label)}</Link>
+                  <Link to={l.to} className="link-anim hover:text-white">{t(l.label)}</Link>
                 </li>
               ))}
             </ul>
@@ -76,7 +76,7 @@ export default function Footer() {
               </li>
             ))}
             <li>
-              <Link to="/contact" className="text-accent transition-colors hover:text-white">{t("Send us a message")}</Link>
+              <Link to="/contact" className="link-anim text-accent hover:text-white">{t("Send us a message")}</Link>
             </li>
           </ul>
         </div>

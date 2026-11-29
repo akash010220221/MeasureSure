@@ -49,7 +49,7 @@ function SidebarNav({ items, collapsed, onNavigate }) {
           {({ isActive }) => (
             <>
               {isActive && <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-primary" aria-hidden="true" />}
-              <Icon size={18} className="shrink-0" aria-hidden="true" />
+              <Icon size={18} className="shrink-0 transition-transform duration-300 group-hover:scale-110" aria-hidden="true" />
               {!collapsed && <span className="truncate">{t(label)}</span>}
             </>
           )}

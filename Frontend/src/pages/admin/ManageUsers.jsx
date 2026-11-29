@@ -207,7 +207,7 @@ export default function ManageUsers() {
                     <th className="pb-2" />
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="stagger">
                   {visible.map((u) => (
                     <UserRow key={u.id} u={u}
                       isSelf={u.id === user.id} onSaved={replaceUser} />

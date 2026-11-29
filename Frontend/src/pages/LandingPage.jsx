@@ -108,7 +108,7 @@ export default function LandingPage() {
             </p>
             <h1 className="mt-6 animate-fade-up font-display text-4xl font-extrabold leading-[1.08] tracking-tight text-ink [animation-delay:60ms] sm:text-5xl lg:text-[3.4rem]">
               {t("Precision verified.")}<br />
-              <span className="bg-gradient-to-r from-primary to-indigo-500 bg-clip-text text-transparent">{t("Trust delivered.")}</span>
+              <span className="text-pan bg-gradient-to-r from-primary via-indigo-500 to-primary bg-clip-text text-transparent">{t("Trust delivered.")}</span>
             </h1>
             <p className="mt-6 max-w-xl animate-fade-up text-lg leading-relaxed text-muted [animation-delay:120ms]">
               {t("Apply for the verification of weighing and measuring instruments, follow every step online, and receive a certificate anyone can verify with a QR code.")}
@@ -142,8 +142,8 @@ export default function LandingPage() {
       <section aria-label={t("Platform highlights")} className="border-y border-line bg-surface">
         <div className="container-app grid grid-cols-1 divide-y divide-line sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
           {HIGHLIGHTS.map(({ icon: Icon, title, text }, i) => (
-            <Reveal key={title} delay={i * 70} className="flex gap-4 px-2 py-7 lg:px-7">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
+            <Reveal key={title} delay={i * 70} className="group flex gap-4 px-2 py-7 lg:px-7">
+              <span className="icon-pop flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary group-hover:bg-primary group-hover:text-white">
                 <Icon size={20} aria-hidden="true" />
               </span>
               <div>
@@ -162,8 +162,8 @@ export default function LandingPage() {
         <div className="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {SERVICES.map(({ icon: Icon, title, desc, to, cta }, i) => (
             <Reveal key={title} delay={i * 80}>
-              <Link to={to} className="card card-hover group flex h-full flex-col p-6">
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-canvas text-ink transition-colors group-hover:border-primary/30 group-hover:bg-primary-soft group-hover:text-primary">
+              <Link to={to} className="card card-hover spotlight group flex h-full flex-col p-6">
+                <span className="flex h-11 w-11 items-center justify-center icon-pop rounded-xl border border-line bg-canvas text-ink group-hover:border-primary/30 group-hover:bg-primary-soft group-hover:text-primary">
                   <Icon size={20} aria-hidden="true" />
                 </span>
                 <h3 className="mt-5 text-base font-semibold text-ink">{t(title)}</h3>
@@ -183,10 +183,10 @@ export default function LandingPage() {
           <SectionHeading eyebrow={msg("How it works")} title={msg("Five steps from application to certificate")}
             subtitle={msg("The same workflow officers follow inside the system.")} />
           <ol className="relative mt-16 grid grid-cols-1 gap-10 md:grid-cols-5 md:gap-6">
-            <div className="absolute left-[10%] right-[10%] top-6 hidden h-px bg-gradient-to-r from-line via-primary/30 to-line md:block" aria-hidden="true" />
+            <Reveal className="reveal-line absolute left-[10%] right-[10%] top-6 hidden h-px bg-gradient-to-r from-line via-primary/40 to-line md:block" aria-hidden="true" />
             {STEPS.map(({ icon: Icon, title, text }, i) => (
-              <Reveal as="li" key={title} delay={i * 90} className="relative flex gap-4 md:flex-col md:items-center md:text-center">
-                <span className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-primary shadow-card">
+              <Reveal as="li" key={title} delay={i * 90} className="group relative flex gap-4 md:flex-col md:items-center md:text-center">
+                <span className="icon-pop relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-primary shadow-card group-hover:border-primary/40 group-hover:shadow-raised">
                   <Icon size={20} aria-hidden="true" />
                   <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-ink text-[0.65rem] font-semibold text-white">{i + 1}</span>
                 </span>
@@ -207,8 +207,8 @@ export default function LandingPage() {
         <div className="mt-14 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {INSTRUMENTS.map(({ icon: Icon, title, text }, i) => (
             <Reveal key={title} delay={(i % 3) * 70}>
-              <div className="card card-hover flex items-center gap-4 p-5">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-ink text-accent">
+              <div className="card card-hover spotlight spotlight-gold group flex items-center gap-4 p-5">
+                <span className="icon-pop flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-ink text-accent group-hover:shadow-[0_0_0_4px_rgb(212_168_83/0.18)]">
                   <Icon size={22} aria-hidden="true" />
                 </span>
                 <div>
@@ -231,8 +231,8 @@ export default function LandingPage() {
                 <h3 className="text-lg font-semibold text-ink">{t(who)}</h3>
                 <ul className="mt-5 space-y-4">
                   {items.map(({ icon: Icon, text }) => (
-                    <li key={text} className="flex gap-3">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
+                    <li key={text} className="group -mx-2 flex gap-3 rounded-lg px-2 py-1 transition-colors hover:bg-canvas">
+                      <span className="icon-pop flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
                         <Icon size={16} aria-hidden="true" />
                       </span>
                       <span className="pt-1 text-sm leading-relaxed text-ink">{t(text)}</span>
@@ -257,7 +257,7 @@ export default function LandingPage() {
               [msg("OIML R 76"), msg("International recommendation used here for the maximum permissible errors of weighing instruments.")],
               [msg("State Metrology Rules"), msg("State-specific regulations enforced by State Legal Metrology Departments.")],
             ].map(([title, text]) => (
-              <div key={title} className="rounded-xl border border-line bg-surface p-5">
+              <div key={title} className="card-hover spotlight rounded-xl border border-line bg-surface p-5">
                 <p className="text-sm font-semibold text-ink">{t(title)}</p>
                 <p className="mt-1.5 text-sm leading-relaxed text-muted">{t(text)}</p>
               </div>
@@ -288,11 +288,11 @@ export default function LandingPage() {
           <Reveal className="divide-y divide-line rounded-xl border border-line bg-surface">
             {FAQ.map(({ q, a }) => (
               <details key={q} className="group p-5 [&_summary::-webkit-details-marker]:hidden">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-md text-[0.95rem] font-semibold text-ink">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-md text-[0.95rem] font-semibold text-ink transition-colors hover:text-primary">
                   {t(q)}
                   <Plus size={18} className="shrink-0 text-muted transition-transform duration-200 group-open:rotate-45" aria-hidden="true" />
                 </summary>
-                <p className="mt-3 text-sm leading-relaxed text-muted">{t(a)}</p>
+                <p className="faq-body mt-3 text-sm leading-relaxed text-muted">{t(a)}</p>
               </details>
             ))}
           </Reveal>
@@ -301,7 +301,7 @@ export default function LandingPage() {
 
       {/* ── Final CTA ──────────────────────────────────────────────────── */}
       <section className="container-app pb-24 pt-4">
-        <Reveal className="relative overflow-hidden rounded-2xl bg-ink px-6 py-14 text-center sm:px-12">
+        <Reveal className="spotlight spotlight-gold relative overflow-hidden rounded-2xl bg-ink px-6 py-14 text-center sm:px-12">
           <div className="bg-grid-dark pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]" aria-hidden="true" />
           <div className="pointer-events-none absolute -bottom-24 left-1/2 h-64 w-[40rem] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(212,168,83,0.25),transparent)]" aria-hidden="true" />
           <div className="relative">
