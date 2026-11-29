@@ -303,3 +303,16 @@ if not DEBUG:
     SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", str(60 * 60 * 24 * 365)))
     SECURE_HSTS_INCLUDE_SUBDOMAINS = _env_bool("SECURE_HSTS_INCLUDE_SUBDOMAINS", True)
     SECURE_HSTS_PRELOAD = _env_bool("SECURE_HSTS_PRELOAD", False)
+
+
+# ── SMS notifications ───────────────────────────────────────────────────────
+# console = print in the runserver terminal (nothing sent); fast2sms / twilio send real SMS
+SMS_ENABLED = _env_bool("SMS_ENABLED", True)
+SMS_BACKEND = os.getenv("SMS_BACKEND") or "console"
+SMS_TIMEOUT = int(os.getenv("SMS_TIMEOUT", "10"))
+FAST2SMS_API_KEY = os.getenv("FAST2SMS_API_KEY", "")
+FAST2SMS_ROUTE = os.getenv("FAST2SMS_ROUTE") or "q"          # "dlt" once your DLT templates are approved
+FAST2SMS_SENDER_ID = os.getenv("FAST2SMS_SENDER_ID", "")
+TWILIO_ACCOUNT_SID = os.getenv("TWILIO_ACCOUNT_SID", "")
+TWILIO_AUTH_TOKEN = os.getenv("TWILIO_AUTH_TOKEN", "")
+TWILIO_FROM_NUMBER = os.getenv("TWILIO_FROM_NUMBER", "")

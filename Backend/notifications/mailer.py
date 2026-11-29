@@ -17,6 +17,7 @@ from django.core.mail import EmailMultiAlternatives
 from django.db import transaction
 from django.template.loader import render_to_string
 
+from .i18n import lang_of, tr
 from .models import EmailLog
 
 logger = logging.getLogger("notifications")
@@ -39,12 +40,21 @@ TONE_COLORS = {"info": "#1a3a6b", "success": "#15803d", "warning": "#b45309", "d
 
 
 def _render(user, content: EmailContent):
+    lang = lang_of(user)
+    name = user.first_name or user.get_full_name() or user.username
     ctx = {
-        "user_name": (user.first_name or user.get_full_name() or user.username),
         "c": content,
+        "lang": lang,
         "accent": TONE_COLORS.get(content.tone, TONE_COLORS["info"]),
         "site_name": "MeasureSure",
         "frontend_url": settings.FRONTEND_URL,
+        # layout text in the recipient's language
+        "greeting": tr(lang, "Dear {name},", name=name),
+        "regards": tr(lang, "Regards,"),
+        "tagline": tr(lang, "Online Verification System for Weighing & Measuring Instruments"),
+        "fallback_text": tr(lang, "If the button doesn't work, open:"),
+        "footer_text": tr(lang, "This is an automated message from {site}. Please do not reply to this email.",
+                          site="MeasureSure"),
     }
     text = render_to_string("notifications/email.txt", ctx)
     html = render_to_string("notifications/email.html", ctx)

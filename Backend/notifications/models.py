@@ -33,3 +33,34 @@ class EmailLog(models.Model):
 
     def __str__(self):
         return f"[{self.status}] {self.kind} → {self.to_email}"
+
+
+class SmsLog(models.Model):
+    """One row per SMS attempt."""
+
+    class Status(models.TextChoices):
+        SENT   = "sent",   "Sent"
+        FAILED = "failed", "Failed"
+
+    kind = models.CharField(max_length=50, db_index=True)
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="sms_logs",
+    )
+    to_number = models.CharField(max_length=20)
+    body = models.TextField()
+    request = models.ForeignKey(
+        "applications.VerificationRequest", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="sms_logs",
+    )
+    status = models.CharField(max_length=10, choices=Status.choices)
+    backend = models.CharField(max_length=20, blank=True)
+    error = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = "SMS log"
+
+    def __str__(self):
+        return f"[{self.status}] {self.kind} → {self.to_number}"

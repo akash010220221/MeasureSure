@@ -6,6 +6,16 @@ from rest_framework import serializers
 User = get_user_model()
 
 
+def _check_sms_phone(sms_on, phone):
+    """SMS updates need a mobile number we can actually text."""
+    from notifications.sms import normalize_phone
+
+    if sms_on and not normalize_phone(phone):
+        raise serializers.ValidationError({
+            "phone": "Enter a valid mobile number (e.g. +91 98765 43210) to receive SMS updates.",
+        })
+
+
 class RegisterSerializer(serializers.ModelSerializer):
     """
     Public registration — always creates an Applicant.
@@ -22,6 +32,7 @@ class RegisterSerializer(serializers.ModelSerializer):
             "id", "email", "username",
             "first_name", "last_name",
             "phone", "organization",
+            "preferred_language", "sms_notifications",
             "password", "password2",
         ]
         read_only_fields = ["id"]
@@ -38,6 +49,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
+        _check_sms_phone(attrs.get("sms_notifications"), attrs.get("phone", ""))
         if attrs["password"] != attrs.pop("password2"):
             raise serializers.ValidationError({"password2": "Passwords do not match."})
         # Run Django's AUTH_PASSWORD_VALIDATORS (common / numeric / similar to user)
@@ -62,6 +74,8 @@ class RegisterSerializer(serializers.ModelSerializer):
             last_name    = validated_data.get("last_name", ""),
             phone        = validated_data.get("phone", ""),
             organization = validated_data.get("organization", ""),
+            preferred_language = validated_data.get("preferred_language", User.Language.ENGLISH),
+            sms_notifications  = validated_data.get("sms_notifications", False),
             password     = validated_data["password"],
             role         = User.Role.APPLICANT,
         )
@@ -81,9 +95,16 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "phone", "organization",
             "role", "role_display",
             "is_active", "email_verified", "date_joined",
+            "preferred_language", "sms_notifications",
         ]
         read_only_fields = ["id", "email", "role", "role_display", "is_active",
                             "email_verified", "date_joined"]
+
+    def validate(self, attrs):
+        inst = self.instance
+        _check_sms_phone(attrs.get("sms_notifications", inst.sms_notifications if inst else False),
+                         attrs.get("phone", inst.phone if inst else ""))
+        return attrs
 
     def validate_username(self, value):
         taken = User.objects.filter(username__iexact=value).exclude(pk=self.instance.pk).exists()

@@ -3,54 +3,63 @@
 from django.conf import settings
 from django.utils import timezone
 
+from notifications.i18n import lang_of, tr
 from notifications.mailer import EmailContent, queue_email
 
 from .security import make_email_verification_token, make_password_reset_link_parts
 
 
-def _hours(seconds):
+def _duration(lang, seconds):
     hours = round(seconds / 3600)
-    return "1 hour" if hours <= 1 else (f"{hours // 24} days" if hours % 24 == 0 else f"{hours} hours")
+    if hours <= 1:
+        return tr(lang, "1 hour")
+    if hours % 24 == 0:
+        return tr(lang, "{n} days", n=hours // 24)
+    return tr(lang, "{n} hours", n=hours)
 
 
 def send_verification_email(user):
+    L = lang_of(user)
     link = f"{settings.FRONTEND_URL}/verify-email/{make_email_verification_token(user)}"
     queue_email("email_verification", user, EmailContent(
-        subject="Verify your email address",
-        heading="Confirm your email to activate your account",
-        intro="Thanks for registering with MeasureSure. Please confirm that this email address "
-              "belongs to you. You can sign in once it is verified.",
-        action_label="Verify my email", action_url=link,
-        outro=f"This link expires in {_hours(settings.EMAIL_VERIFICATION_MAX_AGE)}. "
-              f"If you did not create an account, you can ignore this email.",
+        subject=tr(L, "Verify your email address"),
+        heading=tr(L, "Confirm your email to activate your account"),
+        intro=tr(L, "Thanks for registering with MeasureSure. Please confirm that this email address "
+                    "belongs to you. You can sign in once it is verified."),
+        action_label=tr(L, "Verify my email"), action_url=link,
+        outro=tr(L, "This link expires in {duration}. If you did not create an account, you can ignore "
+                    "this email.", duration=_duration(L, settings.EMAIL_VERIFICATION_MAX_AGE)),
     ), sensitive=True, force=True)
 
 
 def send_password_reset_email(user):
+    L = lang_of(user)
     uid, token = make_password_reset_link_parts(user)
     link = f"{settings.FRONTEND_URL}/reset-password/{uid}/{token}"
     queue_email("password_reset", user, EmailContent(
-        subject="Reset your password",
-        heading="Reset your MeasureSure password",
-        intro="We received a request to reset the password for your account. Click the button "
-              "below to choose a new password.",
-        action_label="Choose a new password", action_url=link,
-        outro=f"This link works once and expires in {_hours(settings.PASSWORD_RESET_TIMEOUT)}. "
-              f"If you did not ask for this, ignore this email - your password will not change.",
+        subject=tr(L, "Reset your password"),
+        heading=tr(L, "Reset your MeasureSure password"),
+        intro=tr(L, "We received a request to reset the password for your account. Click the button "
+                    "below to choose a new password."),
+        action_label=tr(L, "Choose a new password"), action_url=link,
+        outro=tr(L, "This link works once and expires in {duration}. If you did not ask for this, "
+                    "ignore this email - your password will not change.",
+                 duration=_duration(L, settings.PASSWORD_RESET_TIMEOUT)),
         tone="warning",
     ), sensitive=True, force=True)
 
 
 def send_password_changed_email(user):
+    L = lang_of(user)
     queue_email("password_changed", user, EmailContent(
-        subject="Your password was changed",
-        heading="Your password has been changed",
-        intro="The password for your MeasureSure account was just changed, and you have been "
-              "signed out on all other devices.",
-        details=[("Changed on", timezone.localtime().strftime("%d %b %Y, %I:%M %p"))],
-        action_label="Forgot your password?",
+        subject=tr(L, "Your password was changed"),
+        heading=tr(L, "Your password has been changed"),
+        intro=tr(L, "The password for your MeasureSure account was just changed, and you have been "
+                    "signed out on all other devices."),
+        details=[(tr(L, "Changed on"), timezone.localtime().strftime("%d %b %Y, %I:%M %p"))],
+        action_label=tr(L, "Forgot your password?"),
         action_url=f"{settings.FRONTEND_URL}/forgot-password",
-        outro="If you did not make this change, reset your password immediately using the "
-              "button above and contact the administrator.",
+        outro=tr(L, "If you did not make this change, reset your password immediately using the "
+                    "button above and contact the administrator."),
         tone="warning",
     ), force=True)

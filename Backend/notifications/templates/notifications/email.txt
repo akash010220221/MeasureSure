@@ -1,4 +1,4 @@
-{% autoescape off %}Dear {{ user_name }},
+{% autoescape off %}{{ greeting }}
 
 {{ c.heading }}
 
@@ -12,8 +12,8 @@
 {% endif %}{% if c.outro %}
 {{ c.outro }}
 {% endif %}
-Regards,
-{{ site_name }} - Online Verification System
+{{ regards }}
+{{ site_name }} - {{ tagline }}
 
-This is an automated message. Please do not reply to this email.
+{{ footer_text }}
 {% endautoescape %}
