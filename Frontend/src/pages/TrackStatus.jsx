@@ -1,47 +1,54 @@
 import { useState, useEffect } from "react";
-import api from "../api";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Search, Loader2 } from "lucide-react";
+import { Search, Loader2, FileText } from "lucide-react";
+import api, { parseApiError } from "../api";
+import { useAuth } from "../context/AuthContext";
+import { STATUS_COLORS, formatStatus } from "../constants/status";
 
-const STATUS_COLORS = {
-  submitted: "bg-yellow-100 text-yellow-800",
-  under_review: "bg-blue-100 text-blue-800",
-  inspection_scheduled: "bg-purple-100 text-purple-800",
-  approved: "bg-green-100 text-green-800",
-  rejected: "bg-red-100 text-red-800",
-};
+function StatusBadge({ status }) {
+  return (
+    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_COLORS[status] || ""}`}>
+      {formatStatus(status)}
+    </span>
+  );
+}
 
 export default function TrackStatus() {
+  const { user } = useAuth();
+  const isStaff = user.role === "officer" || user.role === "admin";
+
   const [requestId, setRequestId] = useState("");
   const [result, setResult] = useState(null);
-  const [allRequests, setAllRequests] = useState([]);
+  const [requests, setRequests] = useState([]);
   const [error, setError] = useState("");
+  const [listError, setListError] = useState("");
   const [loading, setLoading] = useState(false);
   const [listLoading, setListLoading] = useState(true);
 
-  // Load all verification requests on mount
+  // Applicants get only their own requests; officers/admins get all (enforced by the API)
   useEffect(() => {
     api
       .get("verification-requests/")
-      .then(({ data }) => setAllRequests(data))
-      .catch(() => {})
+      .then(({ data }) => setRequests(data))
+      .catch((err) => setListError(parseApiError(err).message))
       .finally(() => setListLoading(false));
   }, []);
 
   const handleSearch = async (e) => {
     e.preventDefault();
-    if (!requestId.trim()) return;
+    const id = requestId.trim().replace(/^VR-/i, "");
+    if (!id) return;
     setError("");
     setResult(null);
     setLoading(true);
     try {
-      const { data } = await api.get(`verification-requests/${requestId}/`);
+      const { data } = await api.get(`verification-requests/${encodeURIComponent(id)}/`);
       setResult(data);
     } catch (err) {
       setError(
         err.response?.status === 404
-          ? "No verification request found with that ID."
-          : "Error fetching request. Is the backend running?"
+          ? "No request with that ID was found in your account."
+          : parseApiError(err).message
       );
     } finally {
       setLoading(false);
@@ -49,128 +56,114 @@ export default function TrackStatus() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100">
-      <nav className="bg-blue-900 p-5 text-white shadow-lg">
-        <div className="mx-auto flex max-w-6xl items-center gap-3">
-          <Link to="/" className="flex items-center gap-3 hover:opacity-90">
-            <ArrowLeft size={20} />
-            <h1 className="text-xl font-bold">Track Verification Status</h1>
-          </Link>
-        </div>
-      </nav>
+    <div className="bg-gray-50 px-4 py-10">
+      <div className="mx-auto max-w-4xl">
+        <h2 className="mb-1 text-2xl font-bold text-[#1a3a6b]">
+          {isStaff ? "All Verification Requests" : "Track Your Applications"}
+        </h2>
+        <p className="mb-8 text-sm text-gray-500">
+          Search by request ID or pick one from the list below.
+        </p>
 
-      <main className="mx-auto max-w-2xl px-6 py-10">
         {/* Search by ID */}
-        <form
-          onSubmit={handleSearch}
-          className="mb-8 flex gap-3 rounded-xl bg-white p-6 shadow"
-        >
-          <div className="flex-1">
-            <input
-              type="number"
-              min="1"
-              value={requestId}
-              onChange={(e) => setRequestId(e.target.value)}
-              placeholder="Enter Request ID (e.g. 1)"
-              className="w-full rounded-lg border border-slate-300 px-4 py-2.5
-                         text-slate-800 placeholder:text-slate-400
-                         focus:border-blue-500 focus:outline-none focus:ring-2
-                         focus:ring-blue-500/20"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={loading}
-            className="flex items-center gap-2 rounded-lg bg-blue-800 px-5
-                       text-white hover:bg-blue-700 disabled:opacity-60"
-          >
-            {loading ? (
-              <Loader2 size={18} className="animate-spin" />
-            ) : (
-              <Search size={18} />
-            )}
+        <form onSubmit={handleSearch}
+          className="mb-6 flex gap-3 rounded-2xl border border-gray-100 bg-white p-5 shadow">
+          <input
+            value={requestId}
+            onChange={(e) => setRequestId(e.target.value)}
+            placeholder="Enter Request ID (e.g. VR-12)"
+            aria-label="Request ID"
+            className="flex-1 rounded-lg border border-gray-300 px-4 py-2.5 text-gray-800
+                       placeholder:text-gray-400 focus:border-[#1a3a6b] focus:outline-none
+                       focus:ring-2 focus:ring-[#1a3a6b]/20"
+          />
+          <button type="submit" disabled={loading}
+            className="flex items-center gap-2 rounded-lg bg-[#1a3a6b] px-5 text-white
+                       hover:bg-[#152f58] disabled:opacity-60">
+            {loading ? <Loader2 size={18} className="animate-spin" /> : <Search size={18} />}
             Search
           </button>
         </form>
 
         {error && (
-          <p className="mb-6 rounded-lg bg-red-50 p-4 text-sm text-red-700">
-            {error}
-          </p>
+          <p role="alert" className="mb-6 rounded-lg bg-red-50 p-4 text-sm text-red-700">{error}</p>
         )}
 
         {/* Single result */}
         {result && (
-          <div className="mb-8 rounded-xl bg-white p-6 shadow">
-            <h3 className="mb-4 text-lg font-semibold text-slate-800">
-              Request VR-{result.id}
-            </h3>
+          <div className="mb-8 rounded-2xl border border-gray-100 bg-white p-6 shadow">
+            <h3 className="mb-4 text-lg font-semibold text-gray-800">Request VR-{result.id}</h3>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-              <dt className="font-medium text-slate-500">Instrument</dt>
+              <dt className="font-medium text-gray-500">Instrument</dt>
               <dd>{result.instrument_detail?.name}</dd>
-              <dt className="font-medium text-slate-500">Serial Number</dt>
+              <dt className="font-medium text-gray-500">Serial Number</dt>
               <dd>{result.instrument_detail?.serial_number}</dd>
-              <dt className="font-medium text-slate-500">Applicant</dt>
-              <dd>{result.applicant_name}</dd>
-              <dt className="font-medium text-slate-500">Status</dt>
-              <dd>
-                <span
-                  className={`inline-block rounded-full px-3 py-0.5 text-xs font-semibold ${STATUS_COLORS[result.status] || ""}`}
-                >
-                  {result.status?.replace(/_/g, " ").toUpperCase()}
-                </span>
-              </dd>
+              {isStaff && (
+                <>
+                  <dt className="font-medium text-gray-500">Applicant</dt>
+                  <dd>{result.applicant_name} ({result.applicant_email})</dd>
+                </>
+              )}
+              <dt className="font-medium text-gray-500">Status</dt>
+              <dd><StatusBadge status={result.status} /></dd>
               {result.remarks && (
                 <>
-                  <dt className="font-medium text-slate-500">Remarks</dt>
+                  <dt className="font-medium text-gray-500">Remarks</dt>
                   <dd>{result.remarks}</dd>
                 </>
               )}
-              <dt className="font-medium text-slate-500">Submitted</dt>
+              <dt className="font-medium text-gray-500">Submitted</dt>
               <dd>{new Date(result.created_at).toLocaleString()}</dd>
+              <dt className="font-medium text-gray-500">Last Updated</dt>
+              <dd>{new Date(result.updated_at).toLocaleString()}</dd>
             </dl>
           </div>
         )}
 
-        {/* All requests table */}
-        <div className="rounded-xl bg-white p-6 shadow">
-          <h3 className="mb-4 text-lg font-semibold text-slate-800">
-            All Verification Requests
+        {/* Requests table */}
+        <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow">
+          <h3 className="mb-4 text-lg font-semibold text-gray-800">
+            {isStaff ? "All Requests" : "My Requests"}
           </h3>
           {listLoading ? (
-            <div className="flex items-center gap-2 text-slate-400">
+            <div className="flex items-center gap-2 text-gray-400">
               <Loader2 size={18} className="animate-spin" /> Loading…
             </div>
-          ) : allRequests.length === 0 ? (
-            <p className="text-sm text-slate-400">No requests yet.</p>
+          ) : listError ? (
+            <p className="text-sm text-red-600">{listError}</p>
+          ) : requests.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 py-6 text-center">
+              <p className="text-sm text-gray-400">No requests yet.</p>
+              {!isStaff && (
+                <Link to="/submit"
+                  className="flex items-center gap-2 rounded-lg bg-[#f4a700] px-5 py-2 text-sm
+                             font-bold text-[#1a3a6b] hover:bg-[#e09900]">
+                  <FileText size={15} /> Apply for Verification
+                </Link>
+              )}
+            </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="border-b text-xs uppercase text-slate-400">
+                  <tr className="border-b text-xs uppercase text-gray-400">
                     <th className="pb-2 pr-4">ID</th>
                     <th className="pb-2 pr-4">Instrument</th>
-                    <th className="pb-2 pr-4">Applicant</th>
+                    {isStaff && <th className="pb-2 pr-4">Applicant</th>}
                     <th className="pb-2 pr-4">Status</th>
                     <th className="pb-2">Date</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {allRequests.map((r) => (
-                    <tr key={r.id} className="border-b last:border-0">
+                  {requests.map((r) => (
+                    <tr key={r.id}
+                      onClick={() => { setResult(r); setError(""); }}
+                      className="cursor-pointer border-b last:border-0 hover:bg-gray-50">
                       <td className="py-2 pr-4 font-medium">VR-{r.id}</td>
-                      <td className="py-2 pr-4">
-                        {r.instrument_detail?.name}
-                      </td>
-                      <td className="py-2 pr-4">{r.applicant_name}</td>
-                      <td className="py-2 pr-4">
-                        <span
-                          className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_COLORS[r.status] || ""}`}
-                        >
-                          {r.status?.replace(/_/g, " ").toUpperCase()}
-                        </span>
-                      </td>
-                      <td className="py-2 text-slate-500">
+                      <td className="py-2 pr-4">{r.instrument_detail?.name}</td>
+                      {isStaff && <td className="py-2 pr-4">{r.applicant_name}</td>}
+                      <td className="py-2 pr-4"><StatusBadge status={r.status} /></td>
+                      <td className="py-2 text-gray-500">
                         {new Date(r.created_at).toLocaleDateString()}
                       </td>
                     </tr>
@@ -180,7 +173,7 @@ export default function TrackStatus() {
             </div>
           )}
         </div>
-      </main>
+      </div>
     </div>
   );
 }

@@ -30,18 +30,16 @@ class VerificationRequestSerializer(serializers.ModelSerializer):
 
 class VerificationSubmissionSerializer(serializers.Serializer):
     """
-    Convenience serializer that accepts instrument details + applicant info
-    in a single POST and creates both records in one shot.
+    Accepts instrument details in a single POST and creates the
+    Instrument (or reuses it by serial number) plus a VerificationRequest.
+    applicant_name / applicant_email are supplied by the view from
+    request.user via serializer.save(...), never from the request body.
     """
 
     # Instrument fields
     instrument_name = serializers.CharField(max_length=200)
     serial_number = serializers.CharField(max_length=100)
     manufacturer = serializers.CharField(max_length=200, required=False, default="")
-
-    # Applicant fields
-    applicant_name = serializers.CharField(max_length=200)
-    applicant_email = serializers.EmailField()
 
     def create(self, validated_data):
         instrument, _created = Instrument.objects.get_or_create(

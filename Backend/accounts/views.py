@@ -1,3 +1,125 @@
-from django.shortcuts import render
+from django.contrib.auth import get_user_model
+from rest_framework import generics, status
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenObtainPairView
 
-# Create your views here.
+from .serializers import RegisterSerializer, UserProfileSerializer, AdminUserSerializer
+from .permissions import IsAdminRole
+
+User = get_user_model()
+
+
+class RegisterView(generics.CreateAPIView):
+    """
+    POST /api/auth/register/
+    Public endpoint. Always creates an Applicant account.
+    Returns the new user profile (no tokens — user must login separately).
+    """
+    queryset            = User.objects.none()
+    serializer_class    = RegisterSerializer
+    permission_classes  = [AllowAny]
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+        return Response(
+            {
+                "message": "Account created successfully. Please log in.",
+                "user": UserProfileSerializer(user).data,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class LoginView(TokenObtainPairView):
+    """
+    POST /api/auth/login/
+    Accepts { email, password }.
+    Returns { access, refresh, user }.
+    Extends SimpleJWT's TokenObtainPairView to add user profile to response.
+    """
+    permission_classes = [AllowAny]
+
+    def post(self, request, *args, **kwargs):
+        # Emails are stored lowercase, so normalise before authenticating
+        data = request.data.copy()
+        if isinstance(data.get("email"), str):
+            data["email"] = data["email"].strip().lower()
+
+        serializer = self.get_serializer(data=data)
+        serializer.is_valid(raise_exception=True)
+        payload = dict(serializer.validated_data)
+        payload["user"] = UserProfileSerializer(serializer.user).data
+        return Response(payload, status=status.HTTP_200_OK)
+
+
+class LogoutView(APIView):
+    """
+    POST /api/auth/logout/
+    Blacklists the refresh token so it can no longer be used.
+    The short-lived access token will expire on its own (30 min).
+    """
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        refresh_token = request.data.get("refresh")
+        if not refresh_token:
+            return Response(
+                {"error": "Refresh token is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            token = RefreshToken(refresh_token)
+            if str(token.get("user_id")) != str(request.user.id):
+                return Response(
+                    {"error": "This token does not belong to you."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            token.blacklist()
+        except TokenError:
+            return Response(
+                {"error": "Invalid or expired refresh token."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return Response(
+            {"message": "Logged out successfully."},
+            status=status.HTTP_200_OK,
+        )
+
+
+class ProfileView(generics.RetrieveUpdateAPIView):
+    """
+    GET  /api/auth/profile/   → return current user profile
+    PUT  /api/auth/profile/   → update editable fields
+    PATCH /api/auth/profile/  → partial update
+    """
+    serializer_class   = UserProfileSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_object(self):
+        return self.request.user
+
+
+class AdminUserListView(generics.ListAPIView):
+    """
+    GET /api/auth/users/
+    Admin-only: list all users with their roles.
+    """
+    queryset           = User.objects.all().order_by("date_joined")
+    serializer_class   = AdminUserSerializer
+    permission_classes = [IsAuthenticated, IsAdminRole]
+
+
+class AdminUserDetailView(generics.RetrieveUpdateAPIView):
+    """
+    GET   /api/auth/users/<pk>/   → view any user (admin only)
+    PATCH /api/auth/users/<pk>/   → update role, is_active, etc.
+    """
+    queryset           = User.objects.all()
+    serializer_class   = AdminUserSerializer
+    permission_classes = [IsAuthenticated, IsAdminRole]

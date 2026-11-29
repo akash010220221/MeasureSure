@@ -5,7 +5,7 @@ urlpatterns = [
     path("instruments/", views.InstrumentListCreate.as_view(), name="instrument-list"),
     path(
         "verification-requests/",
-        views.VerificationRequestListCreate.as_view(),
+        views.VerificationRequestList.as_view(),
         name="vr-list",
     ),
     path(

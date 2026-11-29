@@ -16,5 +16,6 @@ def api_status(request):
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/status/", api_status),
+    path("api/auth/", include("accounts.urls")),
     path("api/", include("certificates.urls")),
 ]

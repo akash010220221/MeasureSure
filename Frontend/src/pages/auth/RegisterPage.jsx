@@ -1,0 +1,180 @@
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { UserPlus, Eye, EyeOff, Loader2, AlertCircle } from "lucide-react";
+import { useState } from "react";
+import { useAuth } from "../../context/AuthContext";
+import { parseApiError } from "../../api";
+
+const EMPTY = {
+  first_name: "", last_name: "", email: "", username: "",
+  organization: "", phone: "", password: "", password2: "",
+};
+
+const inputClass = (hasError) =>
+  "w-full rounded-lg border px-4 py-2.5 text-gray-800 focus:outline-none focus:ring-2 " +
+  (hasError
+    ? "border-red-400 focus:border-red-500 focus:ring-red-500/20"
+    : "border-gray-300 focus:border-[#1a3a6b] focus:ring-[#1a3a6b]/20");
+
+function Field({ label, name, required, error, children }) {
+  return (
+    <div>
+      <label htmlFor={name} className="mb-1.5 block text-sm font-medium text-gray-700">
+        {label} {required && <span className="text-red-500">*</span>}
+      </label>
+      {children}
+      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+    </div>
+  );
+}
+
+export default function RegisterPage() {
+  const { register, user } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const [form, setForm] = useState(EMPTY);
+  const [agreed, setAgreed] = useState(false);
+  const [show, setShow] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+
+  if (user) return <Navigate to="/" replace />;
+
+  const handleChange = (e) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+    if (fieldErrors[e.target.name]) setFieldErrors({ ...fieldErrors, [e.target.name]: "" });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+
+    // Quick client-side checks; the server re-validates everything
+    if (form.password !== form.password2) {
+      setFieldErrors({ password2: "Passwords do not match." });
+      return;
+    }
+    if (!agreed) {
+      setError("Please accept the Terms of Use and Privacy Policy.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await register({ ...form, email: form.email.trim() });
+      navigate("/login", {
+        replace: true,
+        state: { ...location.state, registered: true, email: form.email.trim().toLowerCase() },
+      });
+    } catch (err) {
+      const { message, fields } = parseApiError(err);
+      setError(message);
+      setFieldErrors(fields);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const input = (name, props = {}) => (
+    <input id={name} name={name} value={form[name]} onChange={handleChange}
+      className={inputClass(fieldErrors[name])} {...props} />
+  );
+
+  return (
+    <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4 py-16">
+      <div className="w-full max-w-lg">
+        <div className="mb-8 text-center">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center
+                          rounded-full bg-[#f4a700]">
+            <UserPlus size={28} className="text-[#1a3a6b]" />
+          </div>
+          <h2 className="text-2xl font-bold text-[#1a3a6b]">Create Account</h2>
+          <p className="mt-1 text-sm text-gray-500">
+            Register as an Applicant on the MeasureSure Portal
+          </p>
+        </div>
+
+        <div className="rounded-2xl bg-white p-8 shadow-lg border border-gray-100">
+          {error && (
+            <div role="alert"
+              className="mb-5 flex items-start gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+              <AlertCircle size={18} className="mt-0.5 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form className="space-y-5" onSubmit={handleSubmit}>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="First Name" name="first_name" required error={fieldErrors.first_name}>
+                {input("first_name", { placeholder: "First name", required: true, autoComplete: "given-name" })}
+              </Field>
+              <Field label="Last Name" name="last_name" required error={fieldErrors.last_name}>
+                {input("last_name", { placeholder: "Last name", required: true, autoComplete: "family-name" })}
+              </Field>
+            </div>
+
+            <Field label="Email Address" name="email" required error={fieldErrors.email}>
+              {input("email", { type: "email", placeholder: "you@example.com", required: true, autoComplete: "email" })}
+            </Field>
+
+            <Field label="Username" name="username" required error={fieldErrors.username}>
+              {input("username", { placeholder: "Choose a username", required: true, autoComplete: "username" })}
+            </Field>
+
+            <Field label="Organization / Business Name" name="organization" error={fieldErrors.organization}>
+              {input("organization", { placeholder: "e.g. ABC Weighing Solutions", autoComplete: "organization" })}
+            </Field>
+
+            <Field label="Phone Number" name="phone" error={fieldErrors.phone}>
+              {input("phone", { type: "tel", placeholder: "+91 XXXXX XXXXX", autoComplete: "tel" })}
+            </Field>
+
+            <Field label="Password" name="password" required error={fieldErrors.password}>
+              <div className="relative">
+                {input("password", {
+                  type: show ? "text" : "password", placeholder: "Min. 8 characters",
+                  required: true, minLength: 8, autoComplete: "new-password",
+                })}
+                <button type="button" onClick={() => setShow(!show)}
+                  aria-label={show ? "Hide password" : "Show password"}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">
+                  {show ? <EyeOff size={18}/> : <Eye size={18}/>}
+                </button>
+              </div>
+            </Field>
+
+            <Field label="Confirm Password" name="password2" required error={fieldErrors.password2}>
+              {input("password2", {
+                type: "password", placeholder: "Re-enter password",
+                required: true, autoComplete: "new-password",
+              })}
+            </Field>
+
+            <label className="flex items-start gap-2 text-sm text-gray-600 cursor-pointer">
+              <input type="checkbox" className="mt-0.5 rounded"
+                checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+              <span>I agree to the <Link to="/" className="text-[#1a3a6b] hover:underline">Terms of Use</Link> and <Link to="/" className="text-[#1a3a6b] hover:underline">Privacy Policy</Link></span>
+            </label>
+
+            <button type="submit" disabled={loading}
+              className="flex w-full items-center justify-center gap-2 rounded-lg
+                         bg-[#f4a700] py-3 font-bold text-[#1a3a6b]
+                         hover:bg-[#e09900] transition-colors disabled:opacity-60">
+              {loading && <Loader2 size={18} className="animate-spin" />}
+              {loading ? "Creating account…" : "Create Account"}
+            </button>
+          </form>
+
+          <div className="mt-6 text-center text-sm text-gray-500">
+            Already have an account?{" "}
+            <Link to="/login" state={location.state}
+              className="font-semibold text-[#1a3a6b] hover:underline">
+              Sign In
+            </Link>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

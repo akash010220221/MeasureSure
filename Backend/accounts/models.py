@@ -1,3 +1,54 @@
+from django.contrib.auth.models import AbstractUser
 from django.db import models
 
-# Create your models here.
+
+class User(AbstractUser):
+    """
+    Custom User model for MeasureSure.
+    - Login is via email (not username)
+    - Role is assigned at creation; public registration always creates 'applicant'
+    - Officers and Admins are created via Django Admin or the Admin management API
+    """
+
+    class Role(models.TextChoices):
+        APPLICANT = "applicant", "Applicant"
+        OFFICER   = "officer",   "Verification Officer"
+        ADMIN     = "admin",     "Administrator"
+
+    # Make email the login field
+    email = models.EmailField(unique=True)
+
+    # Optional profile fields
+    phone        = models.CharField(max_length=20, blank=True)
+    organization = models.CharField(max_length=200, blank=True)
+
+    # Role field — default is always applicant
+    role = models.CharField(
+        max_length=20,
+        choices=Role.choices,
+        default=Role.APPLICANT,
+    )
+
+    USERNAME_FIELD  = "email"
+    # username, first_name, last_name are still required when creating via CLI
+    REQUIRED_FIELDS = ["username", "first_name", "last_name"]
+
+    class Meta:
+        verbose_name        = "User"
+        verbose_name_plural = "Users"
+
+    def __str__(self):
+        return f"{self.get_full_name()} <{self.email}> [{self.role}]"
+
+    # ── Convenience properties ──────────────────────────────────────────────
+    @property
+    def is_applicant(self):
+        return self.role == self.Role.APPLICANT
+
+    @property
+    def is_officer(self):
+        return self.role == self.Role.OFFICER
+
+    @property
+    def is_admin_role(self):
+        return self.role == self.Role.ADMIN
