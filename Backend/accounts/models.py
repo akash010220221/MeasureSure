@@ -1,5 +1,12 @@
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, UserManager as BaseUserManager
 from django.db import models
+
+
+class UserManager(BaseUserManager):
+    def create_superuser(self, username, email=None, password=None, **extra_fields):
+        # A Django superuser is also an administrator inside the app
+        extra_fields.setdefault("role", "admin")
+        return super().create_superuser(username, email, password, **extra_fields)
 
 
 class User(AbstractUser):
@@ -28,6 +35,8 @@ class User(AbstractUser):
         choices=Role.choices,
         default=Role.APPLICANT,
     )
+
+    objects = UserManager()
 
     USERNAME_FIELD  = "email"
     # username, first_name, last_name are still required when creating via CLI
