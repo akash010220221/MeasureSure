@@ -1,34 +1,45 @@
 import axios from "axios";
 
-const BASE_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000/api/";
+// Same-origin by default: the Vite dev server (and the production web server)
+// forwards /api to Django. Set VITE_API_URL only if the API lives elsewhere on
+// the same site.
+const BASE_URL = import.meta.env.VITE_API_URL || "/api/";
 
-const ACCESS_KEY = "ms_access";
-const REFRESH_KEY = "ms_refresh";
+// ── Tokens ──────────────────────────────────────────────────────────────────
+// The refresh token is an httpOnly cookie set by the server - JavaScript can't
+// read it, so XSS can't steal it. The short-lived access token lives only in
+// memory; after a page reload it is re-issued from the cookie.
+// `ms_session` in localStorage is just a "this browser has signed in" hint so
+// anonymous visitors don't trigger a pointless refresh call. It holds no secret.
+const SESSION_HINT = "ms_session";
+let accessToken = null;
 
-// ── Token storage ─────────────────────────────────────────────────────────
-// localStorage keeps the session across reloads. Trade-off: any XSS on the
-// site could read it — keep dependencies trusted and never render raw HTML.
+const safeStorage = (fn) => { try { return fn(); } catch { return null; } };
+
 export const tokenStore = {
   get access() {
-    return localStorage.getItem(ACCESS_KEY);
+    return accessToken;
   },
-  get refresh() {
-    return localStorage.getItem(REFRESH_KEY);
+  get hasSession() {
+    return safeStorage(() => localStorage.getItem(SESSION_HINT)) === "1";
   },
-  set({ access, refresh }) {
-    if (access) localStorage.setItem(ACCESS_KEY, access);
-    if (refresh) localStorage.setItem(REFRESH_KEY, refresh);
+  setAccess(token) {
+    accessToken = token || null;
+    if (token) safeStorage(() => localStorage.setItem(SESSION_HINT, "1"));
   },
   clear() {
-    localStorage.removeItem(ACCESS_KEY);
-    localStorage.removeItem(REFRESH_KEY);
+    accessToken = null;
+    safeStorage(() => localStorage.removeItem(SESSION_HINT));
   },
 };
+
+// Older builds kept both tokens in localStorage; remove them
+safeStorage(() => { localStorage.removeItem("ms_access"); localStorage.removeItem("ms_refresh"); });
 
 // Fired when the session can no longer be refreshed; AuthContext listens.
 export const SESSION_EXPIRED_EVENT = "ms:session-expired";
 
-const api = axios.create({ baseURL: BASE_URL });
+const api = axios.create({ baseURL: BASE_URL, withCredentials: true });
 
 // Attach the access token to every request
 api.interceptors.request.use((config) => {
@@ -37,34 +48,37 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// On 401, refresh the access token once and retry. Concurrent 401s share
-// a single refresh call so we don't rotate (and blacklist) the token twice.
+// Concurrent 401s share one refresh call so the cookie isn't rotated twice.
 let refreshPromise = null;
 
-async function refreshAccessToken() {
-  const refresh = tokenStore.refresh;
-  if (!refresh) throw new Error("No refresh token");
-  // Plain axios (not `api`) so this call skips the interceptors
-  const { data } = await axios.post(`${BASE_URL}auth/token/refresh/`, { refresh });
-  tokenStore.set(data); // ROTATE_REFRESH_TOKENS → data also has a new refresh
-  return data.access;
+/** New access token from the httpOnly refresh cookie (rotates the cookie). */
+export function refreshAccessToken() {
+  refreshPromise ??= axios
+    // Plain axios (not `api`) so this call skips the interceptors
+    .post(`${BASE_URL}auth/token/refresh/`, {}, { withCredentials: true })
+    .then(({ data }) => {
+      tokenStore.setAccess(data.access);
+      return data.access;
+    })
+    .finally(() => { refreshPromise = null; });
+  return refreshPromise;
 }
+
+const NO_RETRY = ["auth/login", "auth/register", "auth/token/refresh", "auth/logout"];
 
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const original = error.config;
-    const isAuthCall = original?.url?.startsWith("auth/login") ||
-                       original?.url?.startsWith("auth/register");
+    const isAuthCall = NO_RETRY.some((p) => original?.url?.startsWith(p));
 
-    if (error.response?.status !== 401 || original._retried || isAuthCall || !tokenStore.refresh) {
+    if (error.response?.status !== 401 || original._retried || isAuthCall || !tokenStore.hasSession) {
       return Promise.reject(error);
     }
 
     original._retried = true;
     try {
-      refreshPromise ??= refreshAccessToken().finally(() => { refreshPromise = null; });
-      const access = await refreshPromise;
+      const access = await refreshAccessToken();
       original.headers.Authorization = `Bearer ${access}`;
       return api(original);
     } catch (refreshError) {

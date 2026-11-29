@@ -53,12 +53,26 @@ class AuthFlowTests(APITestCase):
         body = res.json()
         self.assertEqual(body["user"]["email"], "asha@example.com")
 
-        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {body['access']}")
-        self.assertEqual(
-            self.client.post("/api/auth/logout/", {"refresh": body["refresh"]}).status_code, 200
-        )
-        self.client.credentials()
-        res = self.client.post("/api/auth/token/refresh/", {"refresh": body["refresh"]})
+        self.assertNotIn("refresh", body)                       # never exposed to JS
+        cookie = self.client.cookies["ms_refresh"]
+        self.assertTrue(cookie["httponly"])
+        self.assertEqual(cookie["samesite"], "Strict")
+        self.assertEqual(cookie["path"], "/api/auth/")
+        old_refresh = cookie.value
+
+        # refresh via cookie rotates the token
+        res = self.client.post("/api/auth/token/refresh/")
+        self.assertEqual(res.status_code, 200, res.json())
+        self.assertIn("access", res.json())
+        self.assertNotEqual(self.client.cookies["ms_refresh"].value, old_refresh)
+        # the rotated-out token is dead
+        self.assertEqual(self.client.post("/api/auth/token/refresh/",
+                                          {"refresh": old_refresh}).status_code, 401)
+
+        current = self.client.cookies["ms_refresh"].value
+        self.assertEqual(self.client.post("/api/auth/logout/").status_code, 200)
+        self.assertEqual(self.client.cookies["ms_refresh"].value, "")      # cookie cleared
+        res = self.client.post("/api/auth/token/refresh/", {"refresh": current})
         self.assertEqual(res.status_code, 401)
 
     def test_wrong_password(self):
@@ -228,8 +242,9 @@ class PasswordResetTests(APITestCase):
             })
 
     def test_full_reset_flow_signs_out_other_devices(self):
-        old = self.client.post("/api/auth/login/", {"email": "asha@example.com",
-                                                    "password": REGISTER["password"]}).json()
+        self.client.post("/api/auth/login/", {"email": "asha@example.com",
+                                              "password": REGISTER["password"]})
+        old = {"refresh": self.client.cookies["ms_refresh"].value}
         res = self.request_reset("ASHA@example.com")
         self.assertEqual(res.status_code, 200)
         _, uid, token = _link_from_last_email().split("/")      # reset-password/<uid>/<token>
@@ -282,6 +297,7 @@ class ChangePasswordAndProfileTests(APITestCase):
     def test_change_password(self):
         old = self.client.post("/api/auth/login/", {"email": "asha@example.com",
                                                     "password": REGISTER["password"]}).json()
+        old["refresh"] = self.client.cookies["ms_refresh"].value
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {old['access']}")
         url = "/api/auth/change-password/"
         wrong = self.client.post(url, {"current_password": "nope", "new_password": "New-Pass#2027",
@@ -299,8 +315,8 @@ class ChangePasswordAndProfileTests(APITestCase):
         self.client.credentials()
         self.assertEqual(self.client.post("/api/auth/token/refresh/",
                                           {"refresh": old["refresh"]}).status_code, 401)
-        self.assertEqual(self.client.post("/api/auth/token/refresh/",
-                                          {"refresh": res.json()["refresh"]}).status_code, 200)
+        self.assertNotIn("refresh", res.json())
+        self.assertEqual(self.client.post("/api/auth/token/refresh/").status_code, 200)  # new cookie
 
     def test_profile_update_rules(self):
         self.client.force_authenticate(self.user)

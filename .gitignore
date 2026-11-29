@@ -25,3 +25,6 @@ Thumbs.db
 *.log
 # Uploaded documents (private user files)
 Backend/media/
+
+# collectstatic output
+Backend/staticfiles/

@@ -8,10 +8,13 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
-from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework.exceptions import ValidationError
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
+from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import security
+from .cookies import clear_refresh_cookie, new_session, refresh_from_request, set_refresh_cookie
 from .emails import send_password_changed_email, send_password_reset_email, send_verification_email
 from .permissions import IsAdminRole, IsOfficerOrAdmin
 from .serializers import (
@@ -27,11 +30,6 @@ from .serializers import (
 )
 
 User = get_user_model()
-
-
-def _tokens_for(user):
-    refresh = RefreshToken.for_user(user)
-    return {"refresh": str(refresh), "access": str(refresh.access_token)}
 
 
 class _PublicAuthView(APIView):
@@ -112,41 +110,51 @@ class LoginView(_PublicAuthView):
             )
 
         update_last_login(None, user)
-        return Response({**_tokens_for(user), "user": UserProfileSerializer(user).data})
+        access, refresh = new_session(user)
+        response = Response({"access": access, "user": UserProfileSerializer(user).data})
+        return set_refresh_cookie(response, refresh)
 
 
-class LogoutView(APIView):
+class LogoutView(_PublicAuthView):
     """
     POST /api/auth/logout/
-    Blacklists the refresh token so it can no longer be used.
-    The short-lived access token will expire on its own (30 min).
+    Blacklists the refresh token (from the cookie) and clears the cookie.
+    Works even when the access token has already expired. The access token
+    itself expires on its own within 30 minutes.
     """
-    permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        refresh_token = request.data.get("refresh")
-        if not refresh_token:
-            return Response(
-                {"error": "Refresh token is required."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        raw = refresh_from_request(request)
+        if raw:
+            try:
+                RefreshToken(raw).blacklist()
+            except TokenError:
+                pass  # already invalid: nothing to revoke
+        return clear_refresh_cookie(Response({"message": "Logged out successfully."}))
+
+
+class CookieTokenRefreshView(_PublicAuthView):
+    """
+    POST /api/auth/token/refresh/  → { access }
+    Reads the refresh token from the httpOnly cookie, rotates it (the old one
+    is blacklisted) and sets the new one as the cookie.
+    """
+
+    def post(self, request):
+        from_cookie = not request.data.get("refresh")
+        serializer = TokenRefreshSerializer(data={"refresh": refresh_from_request(request)})
         try:
-            token = RefreshToken(refresh_token)
-            if str(token.get("user_id")) != str(request.user.id):
-                return Response(
-                    {"error": "This token does not belong to you."},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            token.blacklist()
-        except TokenError:
-            return Response(
-                {"error": "Invalid or expired refresh token."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        return Response(
-            {"message": "Logged out successfully."},
-            status=status.HTTP_200_OK,
-        )
+            serializer.is_valid(raise_exception=True)
+        except (TokenError, InvalidToken, ValidationError):
+            response = Response({"detail": "Your session has expired. Please sign in again.",
+                                 "code": "token_not_valid"}, status=status.HTTP_401_UNAUTHORIZED)
+            # Only drop the cookie if it was the cookie's token that failed
+            return clear_refresh_cookie(response) if from_cookie else response
+        data = serializer.validated_data
+        response = Response({"access": data["access"]})
+        if "refresh" in data:  # ROTATE_REFRESH_TOKENS
+            set_refresh_cookie(response, data["refresh"])
+        return response
 
 
 class ProfileView(generics.RetrieveUpdateAPIView):
@@ -348,6 +356,7 @@ class ChangePasswordView(APIView):
             user.save(update_fields=["password"])
             security.revoke_all_refresh_tokens(user)
             send_password_changed_email(user)
-            tokens = _tokens_for(user)
-        return Response({"message": "Password changed. Other devices have been signed out.",
-                         **tokens})
+            access, refresh = new_session(user)
+        response = Response({"message": "Password changed. Other devices have been signed out.",
+                             "access": access})
+        return set_refresh_cookie(response, refresh)

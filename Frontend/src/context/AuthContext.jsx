@@ -1,24 +1,25 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import api, { tokenStore, SESSION_EXPIRED_EVENT } from "../api";
+import api, { tokenStore, refreshAccessToken, SESSION_EXPIRED_EVENT } from "../api";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  // true until we know whether a stored session is still valid
-  const [initializing, setInitializing] = useState(() => Boolean(tokenStore.refresh));
+  // true until we know whether this browser still has a valid session cookie
+  const [initializing, setInitializing] = useState(() => tokenStore.hasSession);
 
-  // Restore session on first load
+  // Restore session on first load: the access token is only kept in memory,
+  // so get a new one from the httpOnly refresh cookie, then load the profile.
   useEffect(() => {
-    if (!tokenStore.refresh) return;
-    api
-      .get("auth/profile/")
+    if (!tokenStore.hasSession) return;
+    refreshAccessToken()
+      .then(() => api.get("auth/profile/"))
       .then(({ data }) => setUser(data))
       .catch(() => tokenStore.clear())
       .finally(() => setInitializing(false));
   }, []);
 
-  // api.js fires this when the refresh token is rejected
+  // api.js fires this when the refresh cookie is rejected
   useEffect(() => {
     const onExpired = () => setUser(null);
     window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
@@ -27,7 +28,7 @@ export function AuthProvider({ children }) {
 
   const login = useCallback(async (email, password) => {
     const { data } = await api.post("auth/login/", { email, password });
-    tokenStore.set(data);
+    tokenStore.setAccess(data.access);   // the refresh token arrives as an httpOnly cookie
     setUser(data.user);
     return data.user;
   }, []);
@@ -38,20 +39,18 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(async () => {
-    const refresh = tokenStore.refresh;
     try {
-      if (refresh) await api.post("auth/logout/", { refresh });
+      await api.post("auth/logout/");    // blacklists the cookie's token and clears the cookie
     } catch {
-      // Server-side blacklist failed (e.g. token already expired) —
-      // clearing local tokens below still logs the user out here.
+      // Even if the server call fails, forget the session in this browser
     } finally {
       tokenStore.clear();
       setUser(null);
     }
   }, []);
 
-  // After a password change the server revokes old tokens and returns new ones
-  const replaceTokens = useCallback((tokens) => tokenStore.set(tokens), []);
+  // After a password change the server revokes old sessions and issues a new one
+  const replaceTokens = useCallback((data) => tokenStore.setAccess(data.access), []);
 
   const value = useMemo(
     () => ({

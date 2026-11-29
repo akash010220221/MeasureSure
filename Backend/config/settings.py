@@ -147,6 +147,8 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
+# `python manage.py collectstatic` copies admin CSS/JS here for the web server
+STATIC_ROOT = Path(os.getenv("STATIC_ROOT") or BASE_DIR / "staticfiles")
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
@@ -200,6 +202,13 @@ SIMPLE_JWT = {
     "USER_ID_FIELD": "id",
     "USER_ID_CLAIM": "user_id",
 }
+
+# Refresh token cookie (see accounts/cookies.py). Strict SameSite means the
+# frontend must be served from the same site as the API (Vite proxy in dev).
+JWT_REFRESH_COOKIE = "ms_refresh"
+JWT_COOKIE_PATH = "/api/auth/"
+JWT_COOKIE_SAMESITE = os.getenv("JWT_COOKIE_SAMESITE", "Strict")
+JWT_COOKIE_SECURE = os.getenv("JWT_COOKIE_SECURE", str(not DEBUG)).lower() in ("1", "true", "yes")
 
 # ── Certificates ─────────────────────────────────────────────────────────────
 # Public URL of the React app; the certificate QR code points here
@@ -263,7 +272,7 @@ LOGIN_LOCKOUT_MINUTES = int(os.getenv("LOGIN_LOCKOUT_MINUTES", "15"))
 # ── Documents & fees ────────────────────────────────────────────────────────
 # Uploaded documents are private: stored here and served only through the API
 # (never add MEDIA_URL to urls.py - that would make them public)
-MEDIA_ROOT = Path(os.getenv("MEDIA_ROOT", BASE_DIR / "media"))
+MEDIA_ROOT = Path(os.getenv("MEDIA_ROOT") or BASE_DIR / "media")
 DOCUMENT_MAX_MB = int(os.getenv("DOCUMENT_MAX_MB", "5"))
 DOCUMENT_MAX_PER_REQUEST = int(os.getenv("DOCUMENT_MAX_PER_REQUEST", "10"))
 
@@ -273,3 +282,24 @@ PAYMENT_INSTRUCTIONS = os.getenv("PAYMENT_INSTRUCTIONS") or (
     "department account, then enter the challan / UTR number below. An officer will "
     "confirm the payment before the inspection is scheduled."
 )
+
+
+# ── Production hardening (active when DEBUG is off) ─────────────────────────
+# Origins allowed to POST with Django's CSRF protection (Django admin forms)
+CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()]
+
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
+X_FRAME_OPTIONS = "DENY"
+
+if not DEBUG:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = _env_bool("SECURE_SSL_REDIRECT", True)
+    # Behind nginx / a load balancer that terminates HTTPS
+    if _env_bool("BEHIND_HTTPS_PROXY", False):
+        SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    # Start small (e.g. 3600) and raise to a year once HTTPS works everywhere
+    SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", str(60 * 60 * 24 * 365)))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = _env_bool("SECURE_HSTS_INCLUDE_SUBDOMAINS", True)
+    SECURE_HSTS_PRELOAD = _env_bool("SECURE_HSTS_PRELOAD", False)
