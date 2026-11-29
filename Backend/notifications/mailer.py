@@ -1,0 +1,88 @@
+"""
+Low-level email sending.
+
+Every notification goes through `queue_email`, which:
+  * waits until the surrounding DB transaction commits (no email for a
+    change that was rolled back),
+  * renders one shared HTML + plain-text layout from structured content,
+  * never raises — a mail-server problem must not break approving a request —
+    and records the outcome in EmailLog.
+"""
+
+import logging
+from dataclasses import dataclass, field
+
+from django.conf import settings
+from django.core.mail import EmailMultiAlternatives
+from django.db import transaction
+from django.template.loader import render_to_string
+
+from .models import EmailLog
+
+logger = logging.getLogger("notifications")
+
+
+@dataclass
+class EmailContent:
+    subject: str
+    heading: str
+    intro: str
+    details: list = field(default_factory=list)      # [(label, value), ...]
+    note: str = ""                                    # highlighted box, e.g. remarks
+    action_label: str = ""
+    action_url: str = ""
+    outro: str = ""
+    tone: str = "info"                                # info | success | warning | danger
+
+
+TONE_COLORS = {"info": "#1a3a6b", "success": "#15803d", "warning": "#b45309", "danger": "#b91c1c"}
+
+
+def _render(user, content: EmailContent):
+    ctx = {
+        "user_name": (user.first_name or user.get_full_name() or user.username),
+        "c": content,
+        "accent": TONE_COLORS.get(content.tone, TONE_COLORS["info"]),
+        "site_name": "MeasureSure",
+        "frontend_url": settings.FRONTEND_URL,
+    }
+    text = render_to_string("notifications/email.txt", ctx)
+    html = render_to_string("notifications/email.html", ctx)
+    return text, html
+
+
+def _send_now(kind, user, content, request_id):
+    to_email = user.email
+    text = ""
+    try:
+        text, html = _render(user, content)
+        message = EmailMultiAlternatives(
+            subject=f"[MeasureSure] {content.subject}",
+            body=text,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=[to_email],
+        )
+        message.attach_alternative(html, "text/html")
+        message.send(fail_silently=False)
+    except Exception as exc:  # noqa: BLE001 — any mail failure is logged, never raised
+        logger.exception("Email %s to %s failed", kind, to_email)
+        EmailLog.objects.create(
+            kind=kind, recipient=user, to_email=to_email, subject=content.subject,
+            body=text, request_id=request_id, status=EmailLog.Status.FAILED, error=str(exc),
+        )
+        return
+    EmailLog.objects.create(
+        kind=kind, recipient=user, to_email=to_email, subject=content.subject,
+        body=text, request_id=request_id, status=EmailLog.Status.SENT,
+    )
+    logger.info("Email %s sent to %s", kind, to_email)
+
+
+def queue_email(kind, user, content: EmailContent, request=None):
+    """Send after the current transaction commits (immediately if none)."""
+    if not settings.EMAIL_NOTIFICATIONS_ENABLED:
+        return
+    if user is None or not user.email or not user.is_active:
+        return
+    request_id = request.pk if request is not None else None
+    transaction.on_commit(lambda: _send_now(kind, user, content, request_id))

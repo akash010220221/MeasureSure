@@ -4,6 +4,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 
 from certificates.services import issue_certificate
+from notifications import events as notify
 from inspections.models import Inspection
 
 from .models import AssignmentChange, StatusChange, VerificationRequest
@@ -58,6 +59,7 @@ def open_verification_request(applicant, instrument):
             StatusChange.objects.create(
                 request=vr, from_status="", to_status=Status.SUBMITTED, changed_by=applicant
             )
+            notify.request_submitted(vr)
             return vr
     except IntegrityError:
         # A concurrent submission got past the check above
@@ -150,6 +152,8 @@ def transition_request(vr_id, user, to_status, remarks="", scheduled_at=None, lo
     # Approval and certificate are one atomic step: no approved request without one
     if to_status == Status.APPROVED:
         issue_certificate(vr, issued_by=user)
+
+    notify.status_changed(vr, to_status, remarks)
     return vr
 
 
@@ -226,4 +230,5 @@ def assign_officer(vr_id, officer, by):
     AssignmentChange.objects.create(
         request=vr, from_officer=previous, to_officer=officer, changed_by=by
     )
+    notify.officer_assigned(vr, officer, previous, by)
     return vr

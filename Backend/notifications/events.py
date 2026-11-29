@@ -1,0 +1,175 @@
+"""
+Notification events — one function per thing that happens in the workflow.
+Each builds the email content and queues it; sending happens after commit.
+"""
+
+from django.conf import settings
+from django.utils import timezone
+
+from .mailer import EmailContent, queue_email
+
+
+def _name(user):
+    return (user.get_full_name() or user.username) if user else "—"
+
+
+def _instrument(vr):
+    i = vr.instrument
+    return f"{i.name} (Serial No. {i.serial_number})"
+
+
+def _when(dt):
+    return timezone.localtime(dt).strftime("%d %b %Y, %I:%M %p")
+
+
+def _date(d):
+    return d.strftime("%d %b %Y")
+
+
+def _track_url(vr):
+    return f"{settings.FRONTEND_URL}/track?id={vr.pk}"
+
+
+def _officer_url(vr):
+    return f"{settings.FRONTEND_URL}/officer/requests/{vr.pk}"
+
+
+# ── Applicant ───────────────────────────────────────────────────────────────
+
+def request_submitted(vr):
+    queue_email("request_submitted", vr.applicant, EmailContent(
+        subject=f"Application {vr.reference} received",
+        heading="We have received your verification application",
+        intro="Thank you. Your application has been submitted and is waiting for an officer to review it.",
+        details=[
+            ("Reference", vr.reference),
+            ("Instrument", _instrument(vr)),
+            ("Submitted on", _when(vr.created_at)),
+            ("Status", "Submitted"),
+        ],
+        action_label="Track your application", action_url=_track_url(vr),
+        outro="We will email you whenever the status of your application changes.",
+    ), request=vr)
+
+
+def status_changed(vr, to_status, remarks=""):
+    """Email the applicant about a status change made by an officer."""
+    base = [("Reference", vr.reference), ("Instrument", _instrument(vr))]
+    track = dict(action_label="View application", action_url=_track_url(vr))
+    note = f"Officer's remarks: {remarks}" if remarks else ""
+
+    if to_status == "under_review":
+        content = EmailContent(
+            subject=f"{vr.reference} is under review",
+            heading="Your application is now under review",
+            intro="A verification officer has started reviewing your application.",
+            details=base + [("Handling officer", _name(vr.assigned_officer))],
+            note=note, **track,
+        )
+
+    elif to_status == "inspection_scheduled":
+        insp = vr.inspection
+        content = EmailContent(
+            subject=f"Inspection scheduled for {vr.reference}",
+            heading="An inspection has been scheduled",
+            intro="Please make sure the instrument is available and accessible at the time below.",
+            details=base + [
+                ("Date & time", _when(insp.scheduled_at)),
+                ("Location", insp.location or "—"),
+                ("Inspecting officer", _name(insp.officer)),
+            ],
+            note=note,
+            outro="Keep the instrument clean and in its normal place of use. Do not break or "
+                  "remove any existing seals before the inspection.",
+            **track,
+        )
+
+    elif to_status == "approved":
+        cert = vr.certificate
+        content = EmailContent(
+            subject=f"{vr.reference} approved — certificate {cert.certificate_number} issued",
+            heading="Your instrument has been verified",
+            intro="Good news! Your instrument passed inspection and your application has been "
+                  "approved. Your verification certificate has been issued.",
+            details=base + [
+                ("Certificate No.", cert.certificate_number),
+                ("Valid from", _date(cert.valid_from)),
+                ("Valid until", _date(cert.valid_until)),
+            ],
+            note=note,
+            action_label="Download your certificate", action_url=_track_url(vr),
+            outro=f"Anyone can check this certificate at {settings.FRONTEND_URL}/verify-certificate "
+                  f"or by scanning the QR code on it. Please apply for re-verification before "
+                  f"{_date(cert.valid_until)}.",
+            tone="success",
+        )
+
+    elif to_status == "rejected":
+        content = EmailContent(
+            subject=f"{vr.reference} was not approved",
+            heading="Your application was not approved",
+            intro="After review, your verification application could not be approved.",
+            details=base,
+            note=f"Reason: {remarks}" if remarks else "",
+            outro="You can correct the issue and submit a new application for this instrument "
+                  "from your dashboard.",
+            tone="danger", **track,
+        )
+    else:
+        return
+
+    queue_email(f"status_{to_status}", vr.applicant, content, request=vr)
+
+
+def certificate_revoked(cert):
+    vr = cert.request
+    queue_email("certificate_revoked", vr.applicant, EmailContent(
+        subject=f"Certificate {cert.certificate_number} has been revoked",
+        heading="Your verification certificate has been revoked",
+        intro="The certificate below is no longer valid. The public verification page now shows it as revoked.",
+        details=[
+            ("Certificate No.", cert.certificate_number),
+            ("Instrument", _instrument(vr)),
+            ("Revoked on", _when(cert.revoked_at)),
+        ],
+        note=f"Reason: {cert.revoke_reason}",
+        action_label="Apply for re-verification", action_url=f"{settings.FRONTEND_URL}/dashboard",
+        outro="If you believe this is a mistake, please contact the Legal Metrology office.",
+        tone="danger",
+    ), request=vr)
+
+
+# ── Officers ────────────────────────────────────────────────────────────────
+
+def officer_assigned(vr, officer, previous, by):
+    """An admin assigned (or reassigned) a request. Self-claims send nothing."""
+    if officer is not None and officer != by:
+        details = [
+            ("Reference", vr.reference),
+            ("Instrument", _instrument(vr)),
+            ("Applicant", _name(vr.applicant)),
+            ("Current status", vr.get_status_display()),
+            ("Assigned by", _name(by)),
+        ]
+        inspection = getattr(vr, "inspection", None)
+        if inspection and inspection.status == "scheduled":
+            details.append(("Inspection", f"{_when(inspection.scheduled_at)} at {inspection.location or '—'}"))
+        queue_email("officer_assigned", officer, EmailContent(
+            subject=f"{vr.reference} has been assigned to you",
+            heading="A verification request has been assigned to you",
+            intro="You are now the handling officer for this request.",
+            details=details,
+            action_label="Open in Officer Desk", action_url=_officer_url(vr),
+        ), request=vr)
+
+    if previous is not None and previous != by and previous != officer:
+        queue_email("officer_unassigned", previous, EmailContent(
+            subject=f"{vr.reference} is no longer assigned to you",
+            heading="A request has been reassigned",
+            intro=(f"{vr.reference} has been reassigned to {_name(officer)}."
+                   if officer else f"{vr.reference} has been unassigned from you."),
+            details=[("Reference", vr.reference), ("Instrument", _instrument(vr)),
+                     ("Changed by", _name(by))],
+            outro="No further action is needed from you on this request.",
+            tone="warning",
+        ), request=vr)

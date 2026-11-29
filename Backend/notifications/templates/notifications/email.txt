@@ -1,0 +1,19 @@
+{% autoescape off %}Dear {{ user_name }},
+
+{{ c.heading }}
+
+{{ c.intro }}
+{% if c.details %}
+{% for label, value in c.details %}{{ label }}: {{ value }}
+{% endfor %}{% endif %}{% if c.note %}
+{{ c.note }}
+{% endif %}{% if c.action_url %}
+{{ c.action_label }}: {{ c.action_url }}
+{% endif %}{% if c.outro %}
+{{ c.outro }}
+{% endif %}
+Regards,
+{{ site_name }} - Online Verification System
+
+This is an automated message. Please do not reply to this email.
+{% endautoescape %}

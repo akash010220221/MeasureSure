@@ -6,6 +6,8 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 
+from notifications import events as notify
+
 from .models import Certificate
 
 
@@ -114,4 +116,6 @@ def revoke_certificate(cert_id, by, reason):
     cert.revoked_by = by
     cert.revoke_reason = reason
     cert.save(update_fields=["revoked_at", "revoked_by", "revoke_reason"])
+
+    notify.certificate_revoked(cert)
     return cert

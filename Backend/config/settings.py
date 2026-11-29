@@ -61,6 +61,7 @@ INSTALLED_APPS = [
     "applications",
     "inspections",
     "certificates",
+    "notifications",
 ]
 
 MIDDLEWARE = [
@@ -198,3 +199,34 @@ FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
 CERTIFICATE_VALIDITY_MONTHS = int(os.getenv("CERTIFICATE_VALIDITY_MONTHS", "12"))
 # Short code printed on certificate numbers: MS-2026-000012
 CERTIFICATE_NUMBER_PREFIX = os.getenv("CERTIFICATE_NUMBER_PREFIX", "MS")
+
+
+# ── Email notifications ─────────────────────────────────────────────────────
+def _env_bool(name, default):
+    return os.getenv(name, str(default)).strip().lower() in ("1", "true", "yes", "on")
+
+
+EMAIL_HOST          = os.getenv("EMAIL_HOST", "")
+EMAIL_PORT          = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_HOST_USER     = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS       = _env_bool("EMAIL_USE_TLS", True)    # port 587
+EMAIL_USE_SSL       = _env_bool("EMAIL_USE_SSL", False)   # port 465 (use one of TLS / SSL)
+EMAIL_TIMEOUT       = int(os.getenv("EMAIL_TIMEOUT", "10"))
+# With no SMTP host configured, emails are printed to the runserver terminal
+EMAIL_BACKEND = os.getenv("EMAIL_BACKEND") or (
+    "django.core.mail.backends.smtp.EmailBackend" if EMAIL_HOST
+    else "django.core.mail.backends.console.EmailBackend"
+)
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL") or (
+    f"MeasureSure <{EMAIL_HOST_USER or 'no-reply@measuresure.local'}>"
+)
+# Master switch for workflow notification emails
+EMAIL_NOTIFICATIONS_ENABLED = _env_bool("EMAIL_NOTIFICATIONS_ENABLED", True)
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "loggers": {"notifications": {"handlers": ["console"], "level": "INFO"}},
+}
