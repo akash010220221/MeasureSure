@@ -7,6 +7,7 @@ import {
 import api, { parseApiError } from "../api";
 import { useAuth } from "../context/AuthContext";
 import StatusBadge from "../components/StatusBadge";
+import { CertificateStatusBadge, DownloadCertificateButton } from "../components/CertificateCard";
 import { formatCapacity } from "../constants/instrument";
 
 const OPEN_STATUSES = ["submitted", "under_review", "inspection_scheduled"];
@@ -162,13 +163,14 @@ export default function ApplicantDashboard() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-left text-sm">
+              <table className="w-full min-w-[820px] text-left text-sm">
                 <thead>
                   <tr className="border-b text-xs uppercase text-gray-400">
                     <th className="pb-2 pr-4">Instrument</th>
                     <th className="pb-2 pr-4">Serial No.</th>
                     <th className="pb-2 pr-4">Capacity</th>
                     <th className="pb-2 pr-4">Latest Request</th>
+                    <th className="pb-2 pr-4">Certificate</th>
                     <th className="pb-2 text-right">Action</th>
                   </tr>
                 </thead>
@@ -196,6 +198,23 @@ export default function ApplicantDashboard() {
                           </Link>
                         ) : (
                           <span className="text-gray-400">No requests</span>
+                        )}
+                      </td>
+                      <td className="py-3 pr-4">
+                        {inst.current_certificate ? (
+                          <div className="flex flex-col items-start gap-1">
+                            <CertificateStatusBadge status={inst.current_certificate.status}
+                              label={inst.current_certificate.status_display} />
+                            <span className="font-mono text-xs text-gray-600">
+                              {inst.current_certificate.certificate_number}
+                            </span>
+                            <span className="text-xs text-gray-500">
+                              until {new Date(inst.current_certificate.valid_until).toLocaleDateString()}
+                            </span>
+                            <DownloadCertificateButton certificate={inst.current_certificate} compact />
+                          </div>
+                        ) : (
+                          <span className="text-gray-400">—</span>
                         )}
                       </td>
                       <td className="py-3 text-right">

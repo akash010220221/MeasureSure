@@ -8,3 +8,11 @@ export const STATUS_COLORS = {
 };
 
 export const formatStatus = (status) => status?.replace(/_/g, " ").toUpperCase() ?? "";
+
+// Certificate status → badge colour (always shown with its label + icon)
+export const CERT_STATUS_COLORS = {
+  valid:      "bg-green-100 text-green-800",
+  expired:    "bg-amber-100 text-amber-800",
+  superseded: "bg-gray-200 text-gray-700",
+  revoked:    "bg-red-100 text-red-800",
+};

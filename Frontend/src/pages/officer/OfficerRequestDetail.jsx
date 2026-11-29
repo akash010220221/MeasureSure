@@ -8,6 +8,8 @@ import StatusBadge from "../../components/StatusBadge";
 import StatusTimeline from "../../components/StatusTimeline";
 import InspectionPanel from "../../components/InspectionPanel";
 import AssignmentPanel from "../../components/AssignmentPanel";
+import CertificateCard from "../../components/CertificateCard";
+import { useAuth } from "../../context/AuthContext";
 import { formatCapacity } from "../../constants/instrument";
 
 const ACTIONS = {
@@ -193,6 +195,7 @@ function ActionPanel({ vr, onDone }) {
 
 export default function OfficerRequestDetail() {
   const { id } = useParams();
+  const { user } = useAuth();
   const [state, setState] = useState({ id: null, vr: null, error: "" });
 
   const fetchRequest = useCallback(
@@ -287,6 +290,13 @@ export default function OfficerRequestDetail() {
             </dl>
           </Card>
         </div>
+
+        {vr.certificate && (
+          <Card title="Certificate">
+            <CertificateCard certificate={vr.certificate} canRevoke={user.role === "admin"}
+              onChange={reload} />
+          </Card>
+        )}
 
         {vr.inspection && (
           <Card title="Inspection">

@@ -1,3 +1,28 @@
 from django.contrib import admin
 
-# Register Certificate here once the model exists.
+from .models import Certificate
+
+
+@admin.register(Certificate)
+class CertificateAdmin(admin.ModelAdmin):
+    """View-only: certificates are issued on approval and revoked from the app."""
+
+    list_display  = ("certificate_number", "request", "valid_from", "valid_until", "status_label")
+    search_fields = ("certificate_number", "request__instrument__serial_number",
+                     "request__applicant__email")
+    readonly_fields = ("certificate_number", "verification_code", "request", "issued_at",
+                       "valid_from", "valid_until", "issued_by", "revoked_at", "revoked_by",
+                       "revoke_reason", "status_label", "snapshot")
+
+    @admin.display(description="Status")
+    def status_label(self, obj):
+        return obj.get_status_display()
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

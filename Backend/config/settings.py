@@ -133,7 +133,8 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+# Dates on certificates (issue / valid-until) use this zone; storage stays UTC
+TIME_ZONE = os.getenv("TIME_ZONE", "Asia/Kolkata")
 
 USE_I18N = True
 
@@ -171,6 +172,10 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": (
         "rest_framework.permissions.IsAuthenticated",
     ),
+    # Used by ScopedRateThrottle on the public certificate-verification endpoint
+    "DEFAULT_THROTTLE_RATES": {
+        "certificate_verify": os.getenv("CERTIFICATE_VERIFY_RATE", "30/min"),
+    },
 }
 
 # ── Simple JWT ───────────────────────────────────────────────────────────────
@@ -185,3 +190,11 @@ SIMPLE_JWT = {
     "USER_ID_FIELD": "id",
     "USER_ID_CLAIM": "user_id",
 }
+
+# ── Certificates ─────────────────────────────────────────────────────────────
+# Public URL of the React app; the certificate QR code points here
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
+# Validity of a verification certificate (periodic re-verification interval)
+CERTIFICATE_VALIDITY_MONTHS = int(os.getenv("CERTIFICATE_VALIDITY_MONTHS", "12"))
+# Short code printed on certificate numbers: MS-2026-000012
+CERTIFICATE_NUMBER_PREFIX = os.getenv("CERTIFICATE_NUMBER_PREFIX", "MS")

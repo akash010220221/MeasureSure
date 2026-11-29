@@ -52,9 +52,11 @@ class InstrumentWithStatusSerializer(InstrumentSerializer):
     latest_request   = serializers.SerializerMethodField()
     has_open_request = serializers.SerializerMethodField()
     request_count    = serializers.SerializerMethodField()
+    current_certificate = serializers.SerializerMethodField()
 
     class Meta(InstrumentSerializer.Meta):
-        fields = [*InstrumentSerializer.Meta.fields, "latest_request", "has_open_request", "request_count"]
+        fields = [*InstrumentSerializer.Meta.fields, "latest_request", "has_open_request",
+                  "request_count", "current_certificate"]
 
     def _requests(self, obj):
         return list(obj.verification_requests.all())
@@ -69,6 +71,15 @@ class InstrumentWithStatusSerializer(InstrumentSerializer):
             "status_display": r.get_status_display(), "created_at": r.created_at,
             "updated_at": r.updated_at,
         }
+
+    def get_current_certificate(self, obj):
+        """Newest certificate issued for this instrument (may be expired/revoked)."""
+        for r in self._requests(obj):  # newest request first
+            cert = getattr(r, "certificate", None)
+            if cert:
+                # Newest certificate → it can't be superseded; skip that query
+                return cert.summary(check_superseded=False)
+        return None
 
     def get_has_open_request(self, obj):
         return any(r.status in VerificationRequest.OPEN_STATUSES for r in self._requests(obj))

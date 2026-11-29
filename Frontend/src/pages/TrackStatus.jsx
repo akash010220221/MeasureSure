@@ -6,6 +6,7 @@ import { useAuth } from "../context/AuthContext";
 import StatusBadge from "../components/StatusBadge";
 import StatusTimeline from "../components/StatusTimeline";
 import InspectionPanel from "../components/InspectionPanel";
+import CertificateCard from "../components/CertificateCard";
 import { formatCapacity } from "../constants/instrument";
 
 export default function TrackStatus() {
@@ -152,6 +153,13 @@ export default function TrackStatus() {
                 className="mt-4 inline-block text-sm font-medium text-[#1a3a6b] hover:underline">
                 Open in Officer Desk →
               </Link>
+            )}
+
+            {result.certificate && (
+              <div className="mt-6 rounded-xl border border-green-200 bg-green-50/40 p-5">
+                <h4 className="mb-3 font-semibold text-gray-800">Verification Certificate</h4>
+                <CertificateCard certificate={result.certificate} />
+              </div>
             )}
 
             {result.inspection && (

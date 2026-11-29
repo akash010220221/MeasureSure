@@ -3,6 +3,7 @@ from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 
+from certificates.services import issue_certificate
 from inspections.models import Inspection
 
 from .models import AssignmentChange, StatusChange, VerificationRequest
@@ -145,6 +146,10 @@ def transition_request(vr_id, user, to_status, remarks="", scheduled_at=None, lo
         request=vr, from_status=from_status, to_status=to_status,
         changed_by=user, remarks=remarks,
     )
+
+    # Approval and certificate are one atomic step: no approved request without one
+    if to_status == Status.APPROVED:
+        issue_certificate(vr, issued_by=user)
     return vr
 
 

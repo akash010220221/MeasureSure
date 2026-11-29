@@ -93,11 +93,17 @@ class VerificationRequestDetailSerializer(VerificationRequestSerializer):
     inspection          = serializers.SerializerMethodField()
     allowed_transitions = serializers.SerializerMethodField()
     can_assign          = serializers.SerializerMethodField()
+    certificate         = serializers.SerializerMethodField()
 
     class Meta(VerificationRequestSerializer.Meta):
         fields = [*VerificationRequestSerializer.Meta.fields,
-                  "history", "assignments", "inspection", "allowed_transitions", "can_assign"]
+                  "history", "assignments", "inspection", "allowed_transitions", "can_assign",
+                  "certificate"]
         read_only_fields = fields
+
+    def get_certificate(self, obj):
+        cert = getattr(obj, "certificate", None)  # reverse OneToOne raises if missing
+        return cert.summary() if cert else None
 
     def get_can_assign(self, obj):
         request = self.context.get("request")
