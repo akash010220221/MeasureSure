@@ -61,8 +61,13 @@ class InspectionReading(models.Model):
 
     @property
     def error(self):
+        # None for an unsaved/blank reading (e.g. an empty admin form row)
+        if self.indicated_value is None or self.reference_value is None:
+            return None
         return self.indicated_value - self.reference_value
 
     @property
     def within_mpe(self):
+        if self.error is None or self.mpe is None:
+            return None
         return abs(self.error) <= self.mpe

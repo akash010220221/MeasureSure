@@ -195,3 +195,42 @@ class OfficerWorkflowTests(APITestCase):
             len(self.client.get("/api/verification-requests/?status=submitted,under_review").json()), 1
         )
         self.assertEqual(VerificationRequest.objects.get(pk=self.vr_id).assigned_officer, self.officer)
+
+
+class InspectionAdminTests(APITestCase):
+    """Regression: /admin/inspections/inspection/add/ crashed on blank reading rows."""
+
+    def setUp(self):
+        su = User.objects.create_superuser(
+            username="root", email="root@example.com", password="Str0ng-pass-123",
+            first_name="Root", last_name="Admin",
+        )
+        alice = make_user("alice@example.com")
+        officer = make_user("officer@example.com", role="officer")
+        inst = Instrument.objects.create(owner=alice, name="Scale", serial_number="SN-1")
+        vr = VerificationRequest.objects.create(applicant=alice, instrument=inst)
+        self.inspection = Inspection.objects.create(
+            request=vr, officer=officer, scheduled_at=timezone.now() + timedelta(days=1)
+        )
+        self.inspection.readings.create(reference_value=10, indicated_value=D("10.01"), mpe=D("0.01"))
+        self.client.force_login(su)
+
+    def test_list_and_view_pages_render(self):
+        self.assertEqual(self.client.get("/admin/inspections/inspection/").status_code, 200)
+        res = self.client.get(f"/admin/inspections/inspection/{self.inspection.id}/change/")
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "10.01")
+
+    def test_add_and_edit_are_blocked(self):
+        self.assertEqual(self.client.get("/admin/inspections/inspection/add/").status_code, 403)
+        res = self.client.post(f"/admin/inspections/inspection/{self.inspection.id}/change/",
+                               {"status": "completed", "result": "pass"})
+        self.assertEqual(res.status_code, 403)
+        self.inspection.refresh_from_db()
+        self.assertEqual(self.inspection.status, "scheduled")
+
+    def test_blank_reading_properties_are_none(self):
+        from .models import InspectionReading
+        blank = InspectionReading()
+        self.assertIsNone(blank.error)
+        self.assertIsNone(blank.within_mpe)
