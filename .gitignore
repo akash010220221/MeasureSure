@@ -28,3 +28,6 @@ Backend/media/
 
 # collectstatic output
 Backend/staticfiles/
+
+# Local Claude Code project notes (kept on this machine only)
+CLAUDE.md
