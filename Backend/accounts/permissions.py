@@ -53,16 +53,14 @@ class IsOwnerOrAdmin(BasePermission):
     """
     Object-level permission.
     Allows access if the requesting user owns the object
-    (via obj.applicant) or is an admin.
+    (via obj.applicant or obj.owner) or is an admin.
     """
     message = "You do not have permission to access this object."
 
     def has_object_permission(self, request, view, obj):
         if request.user.role == "admin":
             return True
-        # Support both User FK (obj.applicant) and plain-text email
-        if hasattr(obj, "applicant") and obj.applicant is not None:
-            return obj.applicant == request.user
-        if hasattr(obj, "applicant_email"):
-            return obj.applicant_email == request.user.email
+        for attr in ("applicant_id", "owner_id"):
+            if hasattr(obj, attr):
+                return getattr(obj, attr) == request.user.id
         return False

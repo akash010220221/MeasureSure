@@ -13,6 +13,17 @@ function StatusBadge({ status }) {
   );
 }
 
+// "Max 150 kg, Min 0.4 kg, e = 0.02 kg" — drops trailing zeros from Decimal strings
+function formatCapacity({ max_capacity, min_capacity, scale_interval, unit }) {
+  const n = (v) => Number(v).toString();
+  const u = unit ? ` ${unit}` : "";
+  return [
+    max_capacity && `Max ${n(max_capacity)}${u}`,
+    min_capacity && `Min ${n(min_capacity)}${u}`,
+    scale_interval && `e = ${n(scale_interval)}${u}`,
+  ].filter(Boolean).join(", ");
+}
+
 export default function TrackStatus() {
   const { user } = useAuth();
   const isStaff = user.role === "officer" || user.role === "admin";
@@ -92,12 +103,26 @@ export default function TrackStatus() {
         {/* Single result */}
         {result && (
           <div className="mb-8 rounded-2xl border border-gray-100 bg-white p-6 shadow">
-            <h3 className="mb-4 text-lg font-semibold text-gray-800">Request VR-{result.id}</h3>
+            <h3 className="mb-4 text-lg font-semibold text-gray-800">Request {result.reference}</h3>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
               <dt className="font-medium text-gray-500">Instrument</dt>
               <dd>{result.instrument_detail?.name}</dd>
+              <dt className="font-medium text-gray-500">Category</dt>
+              <dd>{result.instrument_detail?.category_display}</dd>
               <dt className="font-medium text-gray-500">Serial Number</dt>
               <dd>{result.instrument_detail?.serial_number}</dd>
+              {result.instrument_detail?.accuracy_class && (
+                <>
+                  <dt className="font-medium text-gray-500">Accuracy Class</dt>
+                  <dd>{result.instrument_detail.accuracy_class_display}</dd>
+                </>
+              )}
+              {result.instrument_detail?.max_capacity && (
+                <>
+                  <dt className="font-medium text-gray-500">Capacity</dt>
+                  <dd>{formatCapacity(result.instrument_detail)}</dd>
+                </>
+              )}
               {isStaff && (
                 <>
                   <dt className="font-medium text-gray-500">Applicant</dt>
@@ -159,7 +184,7 @@ export default function TrackStatus() {
                     <tr key={r.id}
                       onClick={() => { setResult(r); setError(""); }}
                       className="cursor-pointer border-b last:border-0 hover:bg-gray-50">
-                      <td className="py-2 pr-4 font-medium">VR-{r.id}</td>
+                      <td className="py-2 pr-4 font-medium">{r.reference}</td>
                       <td className="py-2 pr-4">{r.instrument_detail?.name}</td>
                       {isStaff && <td className="py-2 pr-4">{r.applicant_name}</td>}
                       <td className="py-2 pr-4"><StatusBadge status={r.status} /></td>
