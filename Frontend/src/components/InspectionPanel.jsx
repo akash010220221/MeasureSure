@@ -38,9 +38,13 @@ const inputCls =
  * `editable` (officer) enables adding/removing readings and completing the inspection;
  * `onChange` is called after any change so the parent can reload the request.
  */
-export default function InspectionPanel({ inspection, unit, editable = false, onChange }) {
+export default function InspectionPanel({ inspection, unit, editable = false, canReschedule = false, onChange }) {
   const [reading, setReading] = useState({ reference_value: "", indicated_value: "", mpe: "" });
   const [notes, setNotes] = useState("");
+  const [seal, setSeal] = useState("");
+  const [showReschedule, setShowReschedule] = useState(false);
+  const [rs, setRs] = useState({ when: "", location: "", reason: "" });
+  const allPass = inspection.readings.length > 0 && inspection.readings.every((r) => r.within_mpe);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
@@ -78,7 +82,18 @@ export default function InspectionPanel({ inspection, unit, editable = false, on
     run(() => api.delete(`inspections/${inspection.id}/readings/${id}/`));
 
   const complete = () =>
-    run(() => api.post(`inspections/${inspection.id}/complete/`, { notes }));
+    run(() => api.post(`inspections/${inspection.id}/complete/`, { notes, seal_number: seal }));
+
+  const reschedule = async (e) => {
+    e.preventDefault();
+    const ok = await run(() => api.post(`inspections/${inspection.id}/reschedule/`, {
+      scheduled_at: new Date(rs.when).toISOString(), location: rs.location, reason: rs.reason,
+    }));
+    if (ok) {
+      setShowReschedule(false);
+      setRs({ when: "", location: "", reason: "" });
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -101,6 +116,12 @@ export default function InspectionPanel({ inspection, unit, editable = false, on
         </span>
         {inspection.status === "completed" && <ResultBadge result={inspection.result} />}
       </div>
+      {inspection.mpe_factor > 1 && (
+        <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">
+          In-service inspection: the maximum permissible error is {inspection.mpe_factor}× the
+          initial-verification MPE (OIML R 76).
+        </p>
+      )}
 
       {error && (
         <div role="alert" className="flex items-start gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-700">
@@ -190,21 +211,81 @@ export default function InspectionPanel({ inspection, unit, editable = false, on
       {/* Complete */}
       {canEdit && (
         <div className="space-y-3 border-t pt-4">
-          <label htmlFor="insp-notes" className="block text-sm font-medium text-gray-700">
-            Inspection notes (optional)
-          </label>
-          <textarea id="insp-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)}
-            placeholder="Seals checked, test weights used, observations…" className={inputCls} />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[16rem_1fr]">
+            <div>
+              <label htmlFor="insp-seal" className="mb-1 block text-sm font-medium text-gray-700">
+                Seal / stamp no. {allPass && <span className="text-red-500">*</span>}
+              </label>
+              <input id="insp-seal" value={seal} onChange={(e) => setSeal(e.target.value)}
+                maxLength={50} placeholder="e.g. LM/OD/2026/0042" className={inputCls} />
+              {fieldErrors.seal_number && <p className="mt-1 text-xs text-red-600">{fieldErrors.seal_number}</p>}
+            </div>
+            <div>
+              <label htmlFor="insp-notes" className="mb-1 block text-sm font-medium text-gray-700">
+                Inspection notes (optional)
+              </label>
+              <textarea id="insp-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)}
+                placeholder="Test weights used, observations…" className={inputCls} />
+            </div>
+          </div>
           <button onClick={complete} disabled={busy || inspection.readings.length === 0}
             className="inline-flex items-center gap-2 rounded-lg bg-green-700 px-5 py-2 text-sm
                        font-semibold text-white hover:bg-green-800 disabled:opacity-50">
             <CheckCircle2 size={16} /> Complete Inspection
           </button>
           <p className="text-xs text-gray-500">
-            The result is PASS only if every reading is within its MPE. Readings cannot be
+            The result is PASS only if every reading is within its MPE. If it passes, enter the
+            number of the seal you fitted - it is printed on the certificate. Readings cannot be
             changed after completion.
           </p>
         </div>
+      )}
+
+      {/* Reschedule (officer, while scheduled) */}
+      {canEdit && canReschedule && (
+        showReschedule ? (
+          <form onSubmit={reschedule} className="space-y-3 rounded-xl bg-purple-50 p-4">
+            <p className="text-sm font-semibold text-purple-900">Reschedule inspection</p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="rs-when" className="mb-1 block text-xs font-medium text-gray-700">New date &amp; time *</label>
+                <input id="rs-when" type="datetime-local" required value={rs.when}
+                  onChange={(e) => setRs({ ...rs, when: e.target.value })} className={inputCls} />
+                {fieldErrors.scheduled_at && <p className="mt-1 text-xs text-red-600">{fieldErrors.scheduled_at}</p>}
+              </div>
+              <div>
+                <label htmlFor="rs-loc" className="mb-1 block text-xs font-medium text-gray-700">Location (leave blank to keep)</label>
+                <input id="rs-loc" value={rs.location} onChange={(e) => setRs({ ...rs, location: e.target.value })}
+                  placeholder={inspection.location} className={inputCls} />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="rs-reason" className="mb-1 block text-xs font-medium text-gray-700">Reason (sent to the applicant)</label>
+              <input id="rs-reason" value={rs.reason} onChange={(e) => setRs({ ...rs, reason: e.target.value })}
+                placeholder="e.g. Officer on field duty that day" className={inputCls} />
+            </div>
+            <div className="flex gap-2">
+              <button type="submit" disabled={busy}
+                className="inline-flex items-center gap-2 rounded-lg bg-purple-700 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-800 disabled:opacity-60">
+                {busy && <Loader2 size={15} className="animate-spin" />} Save new time
+              </button>
+              <button type="button" onClick={() => setShowReschedule(false)}
+                className="rounded-lg px-4 py-2 text-sm text-gray-700 hover:bg-purple-100">Cancel</button>
+            </div>
+          </form>
+        ) : (
+          <button onClick={() => setShowReschedule(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-purple-300 px-4 py-2 text-sm font-medium text-purple-800 hover:bg-purple-50">
+            <CalendarClock size={15} /> Reschedule inspection
+          </button>
+        )
+      )}
+
+      {inspection.seal_number && (
+        <p className="text-sm text-gray-700">
+          <span className="font-medium">Seal / stamp no.:</span>{" "}
+          <span className="font-mono">{inspection.seal_number}</span>
+        </p>
       )}
 
       {inspection.notes && (

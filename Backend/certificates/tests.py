@@ -52,7 +52,7 @@ class CertificateTests(APITestCase):
         vr.refresh_from_db()
         vr.inspection.readings.create(reference_value=10, indicated_value=Decimal("10.01"),
                                       mpe=Decimal("0.01"))
-        complete_inspection(vr.inspection.id, self.officer)
+        complete_inspection(vr.inspection.id, self.officer, seal_number="SEAL-001")
         transition_request(vr.id, self.officer, "approved", remarks="OK")
         return VerificationRequest.objects.get(pk=vr.id)
 

@@ -220,6 +220,7 @@ class AdminAssignmentTests(APITestCase):
             "assigned_officer": self.off1.id,
             # empty inline management forms
             "assignments-TOTAL_FORMS": 0, "assignments-INITIAL_FORMS": 0,
+            "documents-TOTAL_FORMS": 0, "documents-INITIAL_FORMS": 0,
             "history-TOTAL_FORMS": 0, "history-INITIAL_FORMS": 0,
         })
         self.assertEqual(res.status_code, 302)
@@ -232,6 +233,7 @@ class AdminAssignmentTests(APITestCase):
         res = self.client.post(url, {
             "assigned_officer": self.alice.id,
             "assignments-TOTAL_FORMS": 0, "assignments-INITIAL_FORMS": 0,
+            "documents-TOTAL_FORMS": 0, "documents-INITIAL_FORMS": 0,
             "history-TOTAL_FORMS": 0, "history-INITIAL_FORMS": 0,
         })
         self.assertEqual(res.status_code, 200)  # form redisplayed with an error

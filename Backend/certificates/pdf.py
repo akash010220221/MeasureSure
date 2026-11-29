@@ -201,6 +201,8 @@ def render_certificate_pdf(cert) -> bytes:
             ["Inspected on", _dt(insp.get("completed_at") or insp.get("scheduled_at")),
              "Officer", insp.get("officer") or "-"],
             ["Result", (insp.get("result") or "-").upper(), "Location", insp.get("location") or "-"],
+            ["Seal / stamp no.", insp.get("seal_number") or "-",
+             "Type", snap.get("verification_type_display") or "Initial verification"],
         ], cw))
 
         readings = insp.get("readings") or []

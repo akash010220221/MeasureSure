@@ -83,11 +83,16 @@ function Result({ cert }) {
           {cert.inspection && (
             <Row label="Inspected on">
               {fmtDate(cert.inspection.date)} · Result {cert.inspection.result?.toUpperCase()}
+              {cert.inspection.verification_type && ` · ${cert.inspection.verification_type}`}
             </Row>
+          )}
+          {cert.inspection?.seal_number && (
+            <Row label="Seal / stamp no."><span className="font-mono">{cert.inspection.seal_number}</span></Row>
           )}
         </dl>
         <p className="mt-4 text-xs text-gray-500">
-          Check that the serial number above matches the plate on the physical instrument.
+          Check that the serial number and seal number above match the plate and the seal on
+          the physical instrument.
         </p>
       </div>
     </div>

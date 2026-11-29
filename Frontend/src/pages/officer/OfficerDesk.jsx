@@ -9,7 +9,7 @@ const TABS = [
   { key: "new",       label: "New",                  statuses: ["submitted"],            icon: Inbox },
   { key: "review",    label: "Under Review",         statuses: ["under_review"],         icon: ClipboardList },
   { key: "inspect",   label: "Inspection Scheduled", statuses: ["inspection_scheduled"], icon: CalendarClock },
-  { key: "closed",    label: "Closed",               statuses: ["approved", "rejected"], icon: Archive },
+  { key: "closed",    label: "Closed",               statuses: ["approved", "rejected", "withdrawn"], icon: Archive },
 ];
 
 export default function OfficerDesk() {
@@ -145,7 +145,15 @@ export default function OfficerDesk() {
                             </span>
                           )}
                       </td>
-                      <td className="py-3 pr-4"><StatusBadge status={r.status} /></td>
+                      <td className="py-3 pr-4">
+                        <StatusBadge status={r.status} />
+                        {r.fee_status === "submitted" && (
+                          <p className="mt-1 text-xs font-medium text-blue-700">Payment to confirm</p>
+                        )}
+                        {r.fee_status === "unpaid" && r.status !== "withdrawn" && r.status !== "rejected" && (
+                          <p className="mt-1 text-xs text-amber-700">Fee unpaid</p>
+                        )}
+                      </td>
                       <td className="py-3 text-gray-500">{new Date(r.created_at).toLocaleDateString()}</td>
                     </tr>
                   ))}

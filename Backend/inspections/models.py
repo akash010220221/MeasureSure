@@ -29,6 +29,8 @@ class Inspection(models.Model):
     status       = models.CharField(max_length=10, choices=Status.choices, default=Status.SCHEDULED)
     result       = models.CharField(max_length=10, choices=Result.choices, default=Result.PENDING)
     notes        = models.TextField(blank=True)
+    # Number of the seal / stamp the officer fitted after a passing inspection
+    seal_number  = models.CharField(max_length=50, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
     created_at   = models.DateTimeField(auto_now_add=True)
     updated_at   = models.DateTimeField(auto_now=True)

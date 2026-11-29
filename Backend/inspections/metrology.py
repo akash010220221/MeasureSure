@@ -34,8 +34,14 @@ def weighing_mpe(accuracy_class, scale_interval, load):
     return None
 
 
-def default_mpe_for(instrument, load):
+# Multiplier on the initial-verification MPE per verification type (OIML R 76:
+# subsequent verification = same MPE, in-service inspection = twice the MPE)
+MPE_FACTOR = {"initial": 1, "subsequent": 1, "in_service": 2}
+
+
+def default_mpe_for(instrument, load, verification_type="initial"):
     """MPE for a reading on this instrument, if it can be computed automatically."""
     if instrument.category != "weighing":
         return None
-    return weighing_mpe(instrument.accuracy_class, instrument.scale_interval, load)
+    mpe = weighing_mpe(instrument.accuracy_class, instrument.scale_interval, load)
+    return None if mpe is None else mpe * MPE_FACTOR.get(verification_type, 1)

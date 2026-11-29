@@ -105,14 +105,18 @@ export default api;
  * Download a certificate PDF. The endpoint needs the JWT, so a plain <a href>
  * won't work: fetch it as a blob through `api` and save it via a temporary link.
  */
-export async function downloadCertificatePdf(certificateId, certificateNumber) {
-  const { data } = await api.get(`certificates/${certificateId}/pdf/`, { responseType: "blob" });
+export async function downloadFile(path, filename) {
+  const { data } = await api.get(path, { responseType: "blob" });
   const url = URL.createObjectURL(data);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${certificateNumber || "certificate"}.pdf`;
+  link.download = filename;
   document.body.appendChild(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function downloadCertificatePdf(certificateId, certificateNumber) {
+  return downloadFile(`certificates/${certificateId}/pdf/`, `${certificateNumber || "certificate"}.pdf`);
 }

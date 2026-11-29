@@ -3,7 +3,7 @@ from django.contrib import admin, messages
 from django.contrib.auth import get_user_model
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
-from .models import AssignmentChange, StatusChange, VerificationRequest
+from .models import AssignmentChange, FeeRate, RequestDocument, StatusChange, VerificationRequest
 from .services import assign_officer, assignment_error
 
 User = get_user_model()
@@ -32,6 +32,26 @@ class AssignmentChangeInline(admin.TabularInline):
 
     def has_add_permission(self, request, obj=None):
         return False
+
+
+class RequestDocumentInline(admin.TabularInline):
+    """Listed for reference; files are downloaded from the app (they need a login token)."""
+
+    model = RequestDocument
+    extra = 0
+    can_delete = False
+    fields = ("doc_type", "original_name", "size", "uploaded_by", "uploaded_at")
+    readonly_fields = fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(FeeRate)
+class FeeRateAdmin(admin.ModelAdmin):
+    """Fee charged per instrument category. A category with no rate is free."""
+
+    list_display = ("category", "amount", "updated_at")
 
 
 class VerificationRequestAdminForm(forms.ModelForm):
@@ -79,13 +99,16 @@ def _make_assign_action(officer):
 class VerificationRequestAdmin(admin.ModelAdmin):
     form          = VerificationRequestAdminForm
     list_display  = ("reference", "instrument", "applicant", "status", "assigned_officer", "created_at")
-    list_filter   = ("status", "assigned_officer")
+    list_filter   = ("status", "verification_type", "fee_status", "assigned_officer")
     search_fields = ("applicant__email", "instrument__serial_number", "instrument__name")
     # Status and ownership only change through the audited workflow
-    readonly_fields = ("applicant", "instrument", "status", "remarks", "created_at", "updated_at")
-    fields = ("applicant", "instrument", "status", "assigned_officer", "remarks",
-              "created_at", "updated_at")
-    inlines = [AssignmentChangeInline, StatusChangeInline]
+    readonly_fields = ("applicant", "instrument", "status", "remarks", "verification_type",
+                       "fee_amount", "fee_status", "payment_reference", "payment_date", "fee_note",
+                       "created_at", "updated_at")
+    fields = ("applicant", "instrument", "status", "verification_type", "assigned_officer",
+              "remarks", "fee_amount", "fee_status", "payment_reference", "payment_date",
+              "fee_note", "created_at", "updated_at")
+    inlines = [RequestDocumentInline, AssignmentChangeInline, StatusChangeInline]
 
     def has_add_permission(self, request):
         return False  # requests are created by applicants in the app

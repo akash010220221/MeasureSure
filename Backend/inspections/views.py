@@ -6,7 +6,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import IsOfficerOrAdmin
-from applications.services import can_act_on, complete_inspection
+from applications.serializers import RescheduleSerializer
+from applications.services import can_act_on, complete_inspection, reschedule_inspection
 
 from .models import Inspection, InspectionReading
 from .serializers import InspectionReadingSerializer, InspectionSerializer
@@ -60,5 +61,19 @@ class InspectionComplete(APIView):
 
     def post(self, request, pk):
         get_object_or_404(Inspection, pk=pk)
-        inspection = complete_inspection(pk, request.user, notes=request.data.get("notes", ""))
+        inspection = complete_inspection(pk, request.user, notes=request.data.get("notes", ""),
+                                         seal_number=str(request.data.get("seal_number", "")))
+        return Response(InspectionSerializer(inspection).data)
+
+
+class InspectionReschedule(APIView):
+    """POST /api/inspections/<pk>/reschedule/  { scheduled_at, location?, reason? }"""
+
+    permission_classes = [IsAuthenticated, IsOfficerOrAdmin]
+
+    def post(self, request, pk):
+        get_object_or_404(Inspection, pk=pk)
+        serializer = RescheduleSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        inspection = reschedule_inspection(pk, request.user, **serializer.validated_data)
         return Response(InspectionSerializer(inspection).data)

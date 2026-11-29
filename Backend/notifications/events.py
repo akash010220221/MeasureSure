@@ -209,3 +209,81 @@ def expiry_reminder_content(cert, stage, days_left):
               "your instrument details are already filled in.",
         tone="warning" if days_left <= 7 else "info", **apply,
     )
+
+
+# -- Phase 2: withdraw, reschedule, payment -----------------------------------
+
+def request_withdrawn(vr, reason=""):
+    note = f"Reason given: {reason}" if reason else ""
+    queue_email("request_withdrawn", vr.applicant, EmailContent(
+        subject=f"{vr.reference} has been withdrawn",
+        heading="Your application has been withdrawn",
+        intro="As you requested, this verification application has been withdrawn. "
+              "Any scheduled inspection has been cancelled.",
+        details=[("Reference", vr.reference), ("Instrument", _instrument(vr))],
+        note=note,
+        outro="You can submit a new application for this instrument at any time from your dashboard.",
+    ), request=vr)
+    if vr.assigned_officer:
+        queue_email("request_withdrawn_officer", vr.assigned_officer, EmailContent(
+            subject=f"{vr.reference} was withdrawn by the applicant",
+            heading="A request assigned to you was withdrawn",
+            intro="The applicant withdrew this request. No further action is needed, and any "
+                  "scheduled inspection has been cancelled.",
+            details=[("Reference", vr.reference), ("Instrument", _instrument(vr)),
+                     ("Applicant", _name(vr.applicant))],
+            note=note, tone="warning",
+        ), request=vr)
+
+
+def inspection_rescheduled(vr, old_time, reason=""):
+    insp = vr.inspection
+    queue_email("inspection_rescheduled", vr.applicant, EmailContent(
+        subject=f"Inspection for {vr.reference} rescheduled",
+        heading="Your inspection has been rescheduled",
+        intro="The officer has changed the date or place of the inspection. Please make sure "
+              "the instrument is available at the new time.",
+        details=[
+            ("Reference", vr.reference),
+            ("Instrument", _instrument(vr)),
+            ("New date & time", _when(insp.scheduled_at)),
+            ("Previously", _when(old_time)),
+            ("Location", insp.location or "-"),
+            ("Inspecting officer", _name(insp.officer)),
+        ],
+        note=f"Reason: {reason}" if reason else "",
+        action_label="View application", action_url=_track_url(vr), tone="warning",
+    ), request=vr)
+
+
+def payment_reviewed(vr, action, note=""):
+    if action == "confirm":
+        content = EmailContent(
+            subject=f"Fee payment confirmed for {vr.reference}",
+            heading="We have received your fee payment",
+            intro="Your payment has been confirmed. The officer can now schedule the inspection.",
+            details=[("Reference", vr.reference), ("Amount", f"Rs. {vr.fee_amount}"),
+                     ("Payment reference", vr.payment_reference)],
+            tone="success",
+        )
+    elif action == "reject":
+        content = EmailContent(
+            subject=f"Fee payment for {vr.reference} could not be confirmed",
+            heading="Your payment could not be confirmed",
+            intro="The officer could not match your payment. Please check the details and "
+                  "submit the correct challan / UTR number again.",
+            details=[("Reference", vr.reference), ("Amount due", f"Rs. {vr.fee_amount}"),
+                     ("Reference you entered", vr.payment_reference)],
+            note=f"Officer's note: {note}" if note else "", tone="danger",
+        )
+    else:  # waive
+        content = EmailContent(
+            subject=f"Fee waived for {vr.reference}",
+            heading="The verification fee has been waived",
+            intro="No payment is needed for this application.",
+            details=[("Reference", vr.reference)],
+            note=f"Note: {note}" if note else "", tone="success",
+        )
+    queue_email(f"payment_{action}", vr.applicant,
+                EmailContent(**{**content.__dict__, "action_label": "View application",
+                                "action_url": _track_url(vr)}), request=vr)

@@ -4,7 +4,12 @@ import { CheckCircle, AlertCircle, Loader2, UserCircle } from "lucide-react";
 import api, { parseApiError } from "../api";
 import { useAuth } from "../context/AuthContext";
 import { STATUS_COLORS, formatStatus } from "../constants/status";
+import { DOC_TYPES } from "../constants/documents";
 import { CATEGORIES, ACCURACY_CLASSES, UNITS, hasAccuracyClass } from "../constants/instrument";
+
+const MAX_DOC_MB = 5;
+const FORM_DOCS = DOC_TYPES.filter((d) => ["model_approval", "invoice", "photo"].includes(d.value));
+const NO_FILES = { model_approval: null, invoice: null, photo: null };
 
 const EMPTY = {
   name: "", category: "weighing", manufacturer: "", model_number: "", serial_number: "",
@@ -49,6 +54,8 @@ export default function VerificationForm() {
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
   const [loading, setLoading] = useState(false);
+  const [files, setFiles] = useState(NO_FILES);
+  const [uploadErrors, setUploadErrors] = useState([]);
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -59,9 +66,29 @@ export default function VerificationForm() {
     e.preventDefault();
     setError("");
     setFieldErrors({});
+    const tooBig = Object.values(files).find((f) => f && f.size > MAX_DOC_MB * 1024 * 1024);
+    if (tooBig) {
+      setError(`"${tooBig.name}" is larger than ${MAX_DOC_MB} MB.`);
+      return;
+    }
     setLoading(true);
     try {
       const { data } = await api.post("submit-verification/", toPayload(form));
+      // The request exists now; attach the chosen documents to it
+      const failed = [];
+      for (const [docType, file] of Object.entries(files)) {
+        if (!file) continue;
+        const body = new FormData();
+        body.append("doc_type", docType);
+        body.append("file", file);
+        try {
+          await api.post(`verification-requests/${data.id}/documents/`, body);
+        } catch (err) {
+          const { message, fields } = parseApiError(err);
+          failed.push(`${file.name}: ${fields.file || message}`);
+        }
+      }
+      setUploadErrors(failed);
       setResult(data);
     } catch (err) {
       const { message, fields } = parseApiError(err);
@@ -133,19 +160,41 @@ export default function VerificationForm() {
               </dd>
               <dt className="font-medium text-gray-500">Submitted</dt>
               <dd className="text-gray-800">{new Date(result.created_at).toLocaleString()}</dd>
+              {result.fee_status !== "not_required" && (
+                <>
+                  <dt className="font-medium text-gray-500">Verification fee</dt>
+                  <dd className="text-gray-800">
+                    Rs. {result.fee_amount} — {result.fee_status_display}
+                  </dd>
+                </>
+              )}
             </dl>
+
+            {result.fee_status === "unpaid" && (
+              <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+                Please pay the verification fee and enter the challan / UTR number on the
+                request page. The inspection is scheduled after the payment is confirmed.
+              </p>
+            )}
+            {uploadErrors.length > 0 && (
+              <div role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                <p className="font-medium">Some documents could not be uploaded:</p>
+                <ul className="mt-1 list-disc pl-5">{uploadErrors.map((m) => <li key={m}>{m}</li>)}</ul>
+                <p className="mt-1">You can upload them again from the request page.</p>
+              </div>
+            )}
 
             <div className="mt-6 flex flex-wrap gap-3">
               <button
-                onClick={() => { setResult(null); setForm(EMPTY); }}
+                onClick={() => { setResult(null); setForm(EMPTY); setFiles(NO_FILES); setUploadErrors([]); }}
                 className="rounded-lg bg-[#1a3a6b] px-5 py-2 text-sm font-medium text-white
                            hover:bg-[#152f58]">
                 Submit Another
               </button>
-              <Link to="/track"
+              <Link to={`/track?id=${result.id}`}
                 className="rounded-lg border border-[#1a3a6b] px-5 py-2 text-sm font-medium
                            text-[#1a3a6b] hover:bg-[#1a3a6b]/5">
-                View My Requests
+                Open Request (pay fee / add documents)
               </Link>
             </div>
           </div>
@@ -207,6 +256,25 @@ export default function VerificationForm() {
               <p className="text-xs text-gray-400">
                 Find these on the instrument's data plate. Max, Min and e use the selected unit.
               </p>
+            </fieldset>
+
+            <fieldset className="space-y-4">
+              <legend className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-400">
+                Documents (optional)
+              </legend>
+              <p className="text-xs text-gray-500">
+                PDF, JPG or PNG, up to {MAX_DOC_MB} MB each. You can also add them later.
+              </p>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                {FORM_DOCS.map(({ value, label }) => (
+                  <div key={value}>
+                    <label htmlFor={`doc-${value}`} className="mb-1.5 block text-sm font-medium text-gray-700">{label}</label>
+                    <input id={`doc-${value}`} type="file" accept=".pdf,.jpg,.jpeg,.png"
+                      onChange={(e) => setFiles({ ...files, [value]: e.target.files?.[0] || null })}
+                      className="block w-full text-xs text-gray-700 file:mr-2 file:rounded-lg file:border-0 file:bg-[#1a3a6b]/10 file:px-3 file:py-2 file:text-xs file:font-medium file:text-[#1a3a6b]" />
+                  </div>
+                ))}
+              </div>
             </fieldset>
 
             <button type="submit" disabled={loading}

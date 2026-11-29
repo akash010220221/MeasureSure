@@ -79,7 +79,7 @@ class NotificationTests(APITestCase):
         vr = VerificationRequest.objects.get(pk=vr_id)
         vr.inspection.readings.create(reference_value=10, indicated_value=Decimal("10.01"),
                                       mpe=Decimal("0.01"))
-        self.post(self.officer, f"/api/inspections/{vr.inspection.id}/complete/")
+        self.post(self.officer, f"/api/inspections/{vr.inspection.id}/complete/", {"seal_number": "S-1"})
         self.move(self.officer, vr_id, "approved", remarks="All good")
         msg = self.last()
         cert_no = VerificationRequest.objects.get(pk=vr_id).certificate.certificate_number
@@ -114,7 +114,7 @@ class NotificationTests(APITestCase):
                                scheduled_at=timezone.now() + timedelta(days=1))
             vr = VerificationRequest.objects.get(pk=vr_id)
             vr.inspection.readings.create(reference_value=1, indicated_value=1, mpe=Decimal("0.01"))
-            complete_inspection(vr.inspection.id, self.officer)
+            complete_inspection(vr.inspection.id, self.officer, seal_number="S-1")
             transition_request(vr_id, self.officer, "approved")
         cert = VerificationRequest.objects.get(pk=vr_id).certificate
         self.post(self.admin, f"/api/certificates/{cert.id}/revoke/", {"reason": "Seal tampered"})

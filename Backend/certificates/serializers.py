@@ -68,6 +68,9 @@ class PublicCertificateSerializer(serializers.ModelSerializer):
         return {
             "date": insp.get("completed_at") or insp.get("scheduled_at"),
             "result": insp.get("result"),
+            # Lets anyone match the certificate to the seal on the physical instrument
+            "seal_number": insp.get("seal_number", ""),
+            "verification_type": obj.snapshot.get("verification_type_display", ""),
         } if insp else None
 
 

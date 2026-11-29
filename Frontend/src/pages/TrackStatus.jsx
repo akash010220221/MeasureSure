@@ -7,6 +7,9 @@ import StatusBadge from "../components/StatusBadge";
 import StatusTimeline from "../components/StatusTimeline";
 import InspectionPanel from "../components/InspectionPanel";
 import CertificateCard from "../components/CertificateCard";
+import DocumentsPanel from "../components/DocumentsPanel";
+import FeePanel from "../components/FeePanel";
+import WithdrawPanel from "../components/WithdrawPanel";
 import { formatCapacity } from "../constants/instrument";
 
 export default function TrackStatus() {
@@ -53,6 +56,14 @@ export default function TrackStatus() {
       }));
     return () => { cancelled = true; };
   }, [activeId]);
+
+  // After an action (withdraw, payment, upload) show the updated request and list row
+  const replaceResult = (data) => {
+    setLookup({ id: String(data.id), data, error: "" });
+    setRequests((prev) => prev.map((r) => (r.id === data.id ? { ...r, ...data } : r)));
+  };
+  const reloadResult = () =>
+    api.get(`verification-requests/${encodeURIComponent(activeId)}/`).then(({ data }) => replaceResult(data));
 
   const showRequest = (id) => {
     setRequestId(`VR-${id}`);
@@ -130,6 +141,8 @@ export default function TrackStatus() {
               )}
               <dt className="font-medium text-gray-500">Status</dt>
               <dd><StatusBadge status={result.status} /></dd>
+              <dt className="font-medium text-gray-500">Type</dt>
+              <dd>{result.verification_type_display}</dd>
               {result.remarks && (
                 <>
                   <dt className="font-medium text-gray-500">Remarks</dt>
@@ -153,6 +166,30 @@ export default function TrackStatus() {
                 className="mt-4 inline-block text-sm font-medium text-[#1a3a6b] hover:underline">
                 Open in Officer Desk →
               </Link>
+            )}
+
+            {!isStaff && (
+              <div className="mt-4">
+                <WithdrawPanel vr={result} onDone={replaceResult} />
+              </div>
+            )}
+
+            {!isStaff && (
+              <>
+                <div className="mt-6 border-t pt-5">
+                  <h4 className="mb-3 font-semibold text-gray-800">Verification Fee</h4>
+                  <FeePanel vr={result} onDone={replaceResult} />
+                </div>
+                <div className="mt-6 border-t pt-5">
+                  <h4 className="mb-1 font-semibold text-gray-800">Documents</h4>
+                  <p className="mb-3 text-xs text-gray-500">
+                    Upload the model approval certificate, purchase invoice and a photo of the
+                    instrument so the officer can review your application.
+                  </p>
+                  <DocumentsPanel requestId={result.id} documents={result.documents}
+                    canUpload={result.permissions?.upload_documents} onChange={reloadResult} />
+                </div>
+              </>
             )}
 
             {result.certificate && (

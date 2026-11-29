@@ -251,3 +251,18 @@ EMAIL_VERIFICATION_MAX_AGE = int(os.getenv("EMAIL_VERIFICATION_MAX_AGE", str(3 *
 # After this many wrong passwords for one email, block logins to it for a while
 LOGIN_FAILURE_LIMIT = int(os.getenv("LOGIN_FAILURE_LIMIT", "5"))
 LOGIN_LOCKOUT_MINUTES = int(os.getenv("LOGIN_LOCKOUT_MINUTES", "15"))
+
+
+# ── Documents & fees ────────────────────────────────────────────────────────
+# Uploaded documents are private: stored here and served only through the API
+# (never add MEDIA_URL to urls.py - that would make them public)
+MEDIA_ROOT = Path(os.getenv("MEDIA_ROOT", BASE_DIR / "media"))
+DOCUMENT_MAX_MB = int(os.getenv("DOCUMENT_MAX_MB", "5"))
+DOCUMENT_MAX_PER_REQUEST = int(os.getenv("DOCUMENT_MAX_PER_REQUEST", "10"))
+
+# Shown to applicants next to the fee; set your real account / challan details
+PAYMENT_INSTRUCTIONS = os.getenv("PAYMENT_INSTRUCTIONS") or (
+    "Pay the fee through the treasury e-challan or bank transfer to the Legal Metrology "
+    "department account, then enter the challan / UTR number below. An officer will "
+    "confirm the payment before the inspection is scheduled."
+)

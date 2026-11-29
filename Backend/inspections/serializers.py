@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .metrology import default_mpe_for
+from .metrology import MPE_FACTOR, default_mpe_for
 from .models import Inspection, InspectionReading
 
 
@@ -17,8 +17,8 @@ class InspectionReadingSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         if attrs.get("mpe") is None:
-            instrument = self.context["inspection"].request.instrument
-            mpe = default_mpe_for(instrument, attrs["reference_value"])
+            vr = self.context["inspection"].request
+            mpe = default_mpe_for(vr.instrument, attrs["reference_value"], vr.verification_type)
             if mpe is None:
                 raise serializers.ValidationError({
                     "mpe": ["Enter the MPE. It can only be calculated automatically for "
@@ -34,13 +34,14 @@ class InspectionSerializer(serializers.ModelSerializer):
     result_display = serializers.CharField(source="get_result_display", read_only=True)
     readings       = InspectionReadingSerializer(many=True, read_only=True)
     auto_mpe       = serializers.SerializerMethodField()
+    mpe_factor     = serializers.SerializerMethodField()
 
     class Meta:
         model = Inspection
         fields = [
             "id", "officer", "officer_name", "scheduled_at", "location",
             "status", "status_display", "result", "result_display",
-            "notes", "completed_at", "readings", "auto_mpe",
+            "notes", "seal_number", "completed_at", "readings", "auto_mpe", "mpe_factor",
         ]
         read_only_fields = fields
 
@@ -51,3 +52,6 @@ class InspectionSerializer(serializers.ModelSerializer):
         """True when the MPE field can be left blank when adding a reading."""
         inst = obj.request.instrument
         return default_mpe_for(inst, inst.scale_interval or 0) is not None
+
+    def get_mpe_factor(self, obj):
+        return MPE_FACTOR.get(obj.request.verification_type, 1)

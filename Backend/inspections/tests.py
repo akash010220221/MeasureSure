@@ -81,7 +81,8 @@ class OfficerWorkflowTests(APITestCase):
 
     def complete(self):
         self.client.force_authenticate(self.officer)
-        return self.client.post(f"/api/inspections/{self.inspection_id()}/complete/", {})
+        return self.client.post(f"/api/inspections/{self.inspection_id()}/complete/",
+                                {"seal_number": "SEAL-42"})
 
     # tests
     def test_submission_creates_history_row(self):

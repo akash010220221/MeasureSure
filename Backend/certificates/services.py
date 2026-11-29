@@ -35,6 +35,8 @@ def build_snapshot(vr):
 
     snapshot = {
         "request_reference": vr.reference,
+        "verification_type": vr.verification_type,
+        "verification_type_display": vr.get_verification_type_display(),
         "owner": {"name": _name(owner), "organization": owner.organization},
         "instrument": {
             "name": inst.name,
@@ -60,6 +62,7 @@ def build_snapshot(vr):
             "officer": _name(inspection.officer),
             "location": inspection.location,
             "result": inspection.result,
+            "seal_number": inspection.seal_number,
             "notes": inspection.notes,
             "readings": [
                 {

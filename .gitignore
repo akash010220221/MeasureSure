@@ -23,3 +23,5 @@ Thumbs.db
 
 # Logs
 *.log
+# Uploaded documents (private user files)
+Backend/media/

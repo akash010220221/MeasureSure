@@ -9,6 +9,8 @@ import StatusTimeline from "../../components/StatusTimeline";
 import InspectionPanel from "../../components/InspectionPanel";
 import AssignmentPanel from "../../components/AssignmentPanel";
 import CertificateCard from "../../components/CertificateCard";
+import DocumentsPanel from "../../components/DocumentsPanel";
+import FeePanel from "../../components/FeePanel";
 import { useAuth } from "../../context/AuthContext";
 import { formatCapacity } from "../../constants/instrument";
 
@@ -35,6 +37,52 @@ function tomorrowAt10() {
   d.setDate(d.getDate() + 1);
   d.setHours(10, 0, 0, 0);
   return d;
+}
+
+const VERIFICATION_TYPES = [
+  { value: "initial",    label: "Initial verification" },
+  { value: "subsequent", label: "Re-verification" },
+  { value: "in_service", label: "In-service inspection (2× MPE)" },
+];
+
+/** Officer can change the verification type until the first reading is recorded. */
+function VerificationTypeControl({ vr, onDone }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const editable = vr.permissions?.set_verification_type;
+
+  const change = async (e) => {
+    const value = e.target.value;
+    setBusy(true);
+    setError("");
+    try {
+      const { data } = await api.post(`verification-requests/${vr.id}/verification-type/`,
+        { verification_type: value });
+      onDone(data);
+    } catch (err) {
+      const { message, fields } = parseApiError(err);
+      setError(fields.verification_type || message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-t pt-4 text-sm">
+      <label htmlFor="vtype" className="font-medium text-gray-700">Verification type:</label>
+      {editable ? (
+        <select id="vtype" value={vr.verification_type} onChange={change} disabled={busy}
+          className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm focus:border-[#1a3a6b] focus:outline-none">
+          {VERIFICATION_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+        </select>
+      ) : (
+        <span id="vtype" className="font-semibold text-gray-900">{vr.verification_type_display}</span>
+      )}
+      {busy && <Loader2 size={15} className="animate-spin text-gray-400" />}
+      {editable && <span className="text-xs text-gray-500">Can be changed until the first reading is recorded.</span>}
+      {error && <span role="alert" className="text-xs text-red-600">{error}</span>}
+    </div>
+  );
 }
 
 function Card({ title, children }) {
@@ -65,6 +113,7 @@ function ActionPanel({ vr, onDone }) {
   const [fieldErrors, setFieldErrors] = useState({});
 
   const inspection = vr.inspection;
+  const feeCleared = ["not_required", "paid", "waived"].includes(vr.fee_status);
   const approvalBlocked =
     !inspection || inspection.status !== "completed" || inspection.result !== "pass";
 
@@ -119,10 +168,12 @@ function ActionPanel({ vr, onDone }) {
       <div className="flex flex-wrap gap-2">
         {vr.allowed_transitions.map((to) => {
           const { label, icon: Icon, cls } = ACTIONS[to];
-          const disabled = to === "approved" && approvalBlocked;
+          const feeBlocked = to === "inspection_scheduled" && !feeCleared;
+          const disabled = (to === "approved" && approvalBlocked) || feeBlocked;
           return (
             <button key={to} onClick={() => choose(to)} disabled={disabled}
-              title={disabled ? "Complete the inspection with a PASS result first" : undefined}
+              title={feeBlocked ? "Confirm or waive the fee first"
+                : disabled ? "Complete the inspection with a PASS result first" : undefined}
               className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold
                           disabled:cursor-not-allowed disabled:opacity-40 ${cls}
                           ${action === to ? "ring-2 ring-offset-2 ring-[#f4a700]" : ""}`}>
@@ -131,6 +182,12 @@ function ActionPanel({ vr, onDone }) {
           );
         })}
       </div>
+      {vr.allowed_transitions.includes("inspection_scheduled") && !feeCleared && (
+        <p className="text-xs text-amber-800">
+          Schedule Inspection unlocks once the fee (Rs. {vr.fee_amount}) is confirmed or waived —
+          see the Fee section below.
+        </p>
+      )}
       {vr.allowed_transitions.includes("approved") && approvalBlocked && (
         <p className="text-xs text-gray-500">
           Approve unlocks once the inspection is completed with a PASS result.
@@ -242,6 +299,7 @@ export default function OfficerRequestDetail() {
 
   const inst = vr.instrument_detail;
   const canEditInspection = vr.allowed_transitions.length > 0;
+  const update = (data) => setState({ id, vr: data, error: "" });
 
   return (
     <div className="bg-gray-50 px-4 py-10">
@@ -257,7 +315,10 @@ export default function OfficerRequestDetail() {
         </div>
 
         <Card title="Actions">
-          <ActionPanel vr={vr} onDone={(data) => setState({ id, vr: data, error: "" })} />
+          <div className="space-y-5">
+            <ActionPanel vr={vr} onDone={update} />
+            <VerificationTypeControl vr={vr} onDone={update} />
+          </div>
         </Card>
 
         {vr.can_assign && (
@@ -298,10 +359,21 @@ export default function OfficerRequestDetail() {
           </Card>
         )}
 
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <Card title="Fee">
+            <FeePanel vr={vr} onDone={update} />
+          </Card>
+          <Card title={`Documents (${vr.documents.length})`}>
+            <DocumentsPanel requestId={vr.id} documents={vr.documents} isStaff
+              canUpload={vr.permissions?.upload_documents} onChange={reload} />
+          </Card>
+        </div>
+
         {vr.inspection && (
           <Card title="Inspection">
             <InspectionPanel inspection={vr.inspection} unit={inst.unit}
-              editable={canEditInspection} onChange={reload} />
+              editable={canEditInspection} canReschedule={vr.permissions?.reschedule}
+              onChange={reload} />
           </Card>
         )}
 

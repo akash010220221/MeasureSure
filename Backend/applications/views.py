@@ -1,22 +1,42 @@
 from django.db import transaction
+from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from accounts.permissions import IsAdminRole, IsApplicant, IsOfficerOrAdmin
 
 from instruments.models import Instrument
 
-from .models import VerificationRequest
+from .models import RequestDocument, VerificationRequest
 from .serializers import (
     AssignSerializer,
+    DocumentUploadSerializer,
+    PaymentReviewSerializer,
+    PaymentSubmitSerializer,
+    RequestDocumentSerializer,
+    VerificationTypeSerializer,
+    WithdrawSerializer,
     TransitionSerializer,
     VerificationRequestDetailSerializer,
     VerificationRequestSerializer,
     VerificationSubmissionSerializer,
 )
-from .services import assign_officer, open_verification_request, transition_request
+from .services import (
+    add_document,
+    assign_officer,
+    can_delete_document,
+    can_view_documents,
+    open_verification_request,
+    review_payment,
+    set_verification_type,
+    submit_payment,
+    transition_request,
+    withdraw_request,
+)
 
 
 def requests_visible_to(user):
@@ -63,6 +83,7 @@ class VerificationRequestDetail(generics.RetrieveAPIView):
         return requests_visible_to(user).prefetch_related(
             "history__changed_by", "inspection__readings", "inspection__officer",
             "assignments__from_officer", "assignments__to_officer", "assignments__changed_by",
+            "documents__uploaded_by",
         )
 
     def get_queryset(self):
@@ -130,3 +151,136 @@ class VerificationRequestAssign(generics.GenericAPIView):
         assign_officer(pk, serializer.validated_data["officer"], request.user)
         vr = VerificationRequestDetail.get_queryset_for(request.user).get(pk=pk)
         return Response(VerificationRequestDetailSerializer(vr, context={"request": request}).data)
+
+
+
+# -- Phase 2 actions ------------------------------------------------------------
+
+def _detail_response(request, pk):
+    vr = VerificationRequestDetail.get_queryset_for(request.user).get(pk=pk)
+    return Response(VerificationRequestDetailSerializer(vr, context={"request": request}).data)
+
+
+def _visible_or_404(request, pk):
+    return get_object_or_404(requests_visible_to(request.user), pk=pk)
+
+
+class VerificationRequestWithdraw(generics.GenericAPIView):
+    """POST /api/verification-requests/<pk>/withdraw/  { reason? }   (the applicant)"""
+
+    serializer_class = WithdrawSerializer
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        _visible_or_404(request, pk)
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        withdraw_request(pk, request.user, serializer.validated_data.get("reason", ""))
+        return _detail_response(request, pk)
+
+
+class VerificationRequestType(generics.GenericAPIView):
+    """POST /api/verification-requests/<pk>/verification-type/  { verification_type }  (officer)"""
+
+    serializer_class = VerificationTypeSerializer
+    permission_classes = [IsAuthenticated, IsOfficerOrAdmin]
+
+    def post(self, request, pk):
+        _visible_or_404(request, pk)
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        set_verification_type(pk, request.user, serializer.validated_data["verification_type"])
+        return _detail_response(request, pk)
+
+
+class PaymentSubmit(generics.GenericAPIView):
+    """POST /api/verification-requests/<pk>/payment/  { reference, payment_date }  (the applicant)"""
+
+    serializer_class = PaymentSubmitSerializer
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        _visible_or_404(request, pk)
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        submit_payment(pk, request.user, serializer.validated_data["reference"],
+                       serializer.validated_data["payment_date"])
+        return _detail_response(request, pk)
+
+
+class PaymentReview(generics.GenericAPIView):
+    """POST /api/verification-requests/<pk>/payment/review/  { action: confirm|reject|waive, note? }"""
+
+    serializer_class = PaymentReviewSerializer
+    permission_classes = [IsAuthenticated, IsOfficerOrAdmin]
+
+    def post(self, request, pk):
+        _visible_or_404(request, pk)
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        review_payment(pk, request.user, serializer.validated_data["action"],
+                       serializer.validated_data.get("note", ""))
+        return _detail_response(request, pk)
+
+
+class RequestDocumentListCreate(generics.GenericAPIView):
+    """
+    GET  /api/verification-requests/<pk>/documents/
+    POST /api/verification-requests/<pk>/documents/  multipart: doc_type, file
+    """
+
+    serializer_class = DocumentUploadSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk):
+        vr = _visible_or_404(request, pk)
+        return Response(RequestDocumentSerializer(vr.documents.select_related("uploaded_by"),
+                                                  many=True, context={"request": request}).data)
+
+    def post(self, request, pk):
+        _visible_or_404(request, pk)
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        doc = add_document(pk, request.user, serializer.validated_data["doc_type"],
+                           serializer.validated_data["file"])
+        return Response(RequestDocumentSerializer(doc, context={"request": request}).data,
+                        status=status.HTTP_201_CREATED)
+
+
+def _document_or_404(request, doc_pk):
+    doc = get_object_or_404(RequestDocument.objects.select_related("request"), pk=doc_pk)
+    if not can_view_documents(request.user, doc.request):
+        raise NotFound()
+    return doc
+
+
+class RequestDocumentDetail(APIView):
+    """DELETE /api/documents/<pk>/  (uploader, while the request is open)"""
+
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, doc_pk):
+        doc = _document_or_404(request, doc_pk)
+        if not can_delete_document(request.user, doc):
+            raise PermissionDenied("You can't delete this document.")
+        doc.file.delete(save=False)
+        doc.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class RequestDocumentDownload(APIView):
+    """GET /api/documents/<pk>/download/  → the file (applicant of the request or staff)"""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, doc_pk):
+        doc = _document_or_404(request, doc_pk)
+        try:
+            handle = doc.file.open("rb")
+        except FileNotFoundError:
+            raise NotFound("The file is missing on the server.")
+        response = FileResponse(handle, content_type=doc.content_type, as_attachment=True,
+                                filename=doc.original_name)
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "no-store"
+        return response
