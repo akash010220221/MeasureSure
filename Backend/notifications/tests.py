@@ -175,3 +175,31 @@ class BackendRecordingTests(APITestCase):
             queue_email("test", user, EmailContent(subject="s", heading="h", intro="i"))
         self.assertEqual(EmailLog.objects.get().backend, "console")
         self.assertIn("only PRINTED", logs.output[0])
+
+
+class ContactFormTests(APITestCase):
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()  # throttle counters
+
+    MSG = {"name": "Ravi", "email": "ravi@example.com", "subject": "Certificate",
+           "reference": "VR-12", "message": "When will my certificate be ready?"}
+
+    @override_settings(SUPPORT_EMAIL="help@example.com")
+    def test_message_is_forwarded_with_reply_to(self):
+        res = self.client.post("/api/contact/", self.MSG)
+        self.assertEqual(res.status_code, 200, res.json())
+        msg = mail.outbox[-1]
+        self.assertEqual(msg.to, ["help@example.com"])
+        self.assertEqual(msg.reply_to, ["ravi@example.com"])
+        self.assertIn("VR-12", msg.body)
+
+    @override_settings(SUPPORT_EMAIL="help@example.com")
+    def test_honeypot_and_validation(self):
+        self.assertEqual(self.client.post("/api/contact/", {**self.MSG, "website": "spam"}).status_code, 200)
+        self.assertEqual(mail.outbox, [])
+        self.assertEqual(self.client.post("/api/contact/", {**self.MSG, "email": "bad"}).status_code, 400)
+
+    @override_settings(SUPPORT_EMAIL="")
+    def test_not_configured(self):
+        self.assertEqual(self.client.post("/api/contact/", self.MSG).status_code, 503)

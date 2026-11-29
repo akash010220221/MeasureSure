@@ -5,6 +5,7 @@ import {
   Info, Wrench, Phone, FileText, Search, UserCircle, LayoutDashboard, Users, BarChart3
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { SITE } from "../constants/site";
 
 const NAV_LINKS = [
   { label: "Home",     to: "/",         icon: Home },
@@ -50,12 +51,10 @@ export default function Navbar() {
       {/* ── Top utility bar ───────────────────────────────────────────── */}
       <div className="bg-[#1a3a6b] px-4 py-1.5 text-xs text-blue-200">
         <div className="mx-auto flex max-w-7xl items-center justify-between">
-          <span>Government of India &nbsp;|&nbsp; Ministry of Consumer Affairs, Food &amp; Public Distribution</span>
+          <span>{SITE.authority}</span>
           <div className="flex items-center gap-4">
-            <span>Screen Reader Access</span>
-            <span>|</span>
-            <span>Skip to Main Content</span>
-            <span>|</span>
+            <a href="#main-content" className="hover:text-white hover:underline">Skip to main content</a>
+            <span aria-hidden="true">|</span>
             <span className="font-semibold text-white">English</span>
           </div>
         </div>
@@ -66,14 +65,13 @@ export default function Navbar() {
         <div className="mx-auto flex max-w-7xl items-center justify-between">
           {/* Logo + Name */}
           <Link to="/" className="flex items-center gap-4">
-            {/* Government emblem placeholder */}
             <div className="flex h-16 w-16 items-center justify-center rounded-full
                             bg-[#1a3a6b] shadow-md">
               <Scale size={32} className="text-[#f4a700]" />
             </div>
             <div>
               <p className="text-xs font-medium text-gray-500 uppercase tracking-widest">
-                Government of India
+                {SITE.authority}
               </p>
               <h1 className="text-lg font-bold leading-tight text-[#1a3a6b]">
                 MeasureSure
@@ -182,13 +180,13 @@ export default function Navbar() {
             </Link>
           ))}
 
-          {/* Services dropdown hint */}
-          <div className="ml-auto flex items-center gap-1 py-3 text-xs text-blue-300">
-            <span>Helpline:</span>
-            <span className="font-semibold text-white">1800-XXX-XXXX</span>
-            <span className="ml-3">|</span>
-            <span className="ml-3">Monday – Friday, 9 AM – 5 PM</span>
-          </div>
+          {(SITE.helpline || SITE.hours) && (
+            <div className="ml-auto flex items-center gap-1 py-3 text-xs text-blue-300">
+              {SITE.helpline && <><span>Helpline:</span><span className="font-semibold text-white">{SITE.helpline}</span></>}
+              {SITE.helpline && SITE.hours && <span className="mx-2">|</span>}
+              {SITE.hours && <span>{SITE.hours}</span>}
+            </div>
+          )}
         </div>
 
         {/* Mobile nav links */}

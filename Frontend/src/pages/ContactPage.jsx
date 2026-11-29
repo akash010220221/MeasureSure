@@ -1,86 +1,124 @@
-import { Mail, Phone, MapPin, Clock, Send } from "lucide-react";
+import { useState } from "react";
+import { Mail, Phone, MapPin, Clock, Send, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import api, { parseApiError } from "../api";
+import { SITE, addressLines } from "../constants/site";
+import { inputClass } from "../constants/forms";
+
+const EMPTY = { name: "", email: "", subject: "", reference: "", message: "", website: "" };
 
 export default function ContactPage() {
+  const [form, setForm] = useState(EMPTY);
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState("");
+  const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+
+  const cards = [
+    SITE.helpline && { icon: Phone, title: "Helpline", lines: [SITE.helpline] },
+    SITE.email && { icon: Mail, title: "Email", lines: [SITE.email] },
+    SITE.address && { icon: MapPin, title: "Office Address", lines: addressLines() },
+    SITE.hours && { icon: Clock, title: "Working Hours", lines: [SITE.hours] },
+  ].filter(Boolean);
+
+  const change = (e) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+    if (fieldErrors[e.target.name]) setFieldErrors({ ...fieldErrors, [e.target.name]: "" });
+  };
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    setFieldErrors({});
+    try {
+      const { data } = await api.post("contact/", form);
+      setSent(data.message);
+      setForm(EMPTY);
+    } catch (err) {
+      const { message, fields } = parseApiError(err);
+      setError(err.response?.status === 429
+        ? "You have sent several messages recently. Please try again in an hour."
+        : message);
+      setFieldErrors(fields);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const field = (name, label, props = {}) => (
+    <div>
+      <label htmlFor={`ct-${name}`} className="mb-1.5 block text-sm font-medium text-gray-700">{label}</label>
+      <input id={`ct-${name}`} name={name} value={form[name]} onChange={change}
+        className={inputClass(fieldErrors[name])} {...props} />
+      {fieldErrors[name] && <p className="mt-1 text-xs text-red-600">{fieldErrors[name]}</p>}
+    </div>
+  );
+
   return (
     <div className="bg-gray-50 min-h-screen">
-      {/* Page header */}
       <div className="bg-[#1a3a6b] px-6 py-12 text-white text-center">
         <h2 className="text-3xl font-bold mb-2">Contact Us</h2>
-        <p className="text-blue-300">We're here to help. Reach out to our support team.</p>
+        <p className="text-blue-300">Questions about an application or certificate? Send us a message.</p>
       </div>
 
-      <div className="mx-auto max-w-6xl px-6 py-14 grid grid-cols-1 gap-10 lg:grid-cols-3">
+      <div className={`mx-auto max-w-6xl px-6 py-14 grid grid-cols-1 gap-10 ${cards.length ? "lg:grid-cols-3" : ""}`}>
+        {cards.length > 0 && (
+          <div className="space-y-6">
+            {cards.map(({ icon: Icon, title, lines }) => (
+              <div key={title} className="flex items-start gap-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1a3a6b]">
+                  <Icon size={18} className="text-[#f4a700]" />
+                </div>
+                <div>
+                  <h4 className="mb-1 font-semibold text-[#1a3a6b]">{title}</h4>
+                  {lines.map((l) => <p key={l} className="text-sm text-gray-600 break-words">{l}</p>)}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
 
-        {/* Info cards */}
-        <div className="space-y-6">
-          {[
-            { icon: Phone, title: "Helpline", lines: ["1800-XXX-XXXX (Toll Free)", "Monday – Friday, 9 AM – 5 PM"] },
-            { icon: Mail,  title: "Email Support", lines: ["support@measuresure.gov.in", "Response within 2 business days"] },
-            { icon: MapPin, title: "Office Address", lines: ["Department of Legal Metrology", "Ministry of Consumer Affairs", "Krishi Bhavan, New Delhi – 110001"] },
-            { icon: Clock, title: "Working Hours", lines: ["Mon – Fri: 9:00 AM – 5:30 PM", "Sat – Sun: Closed"] },
-          ].map(({ icon: Icon, title, lines }) => (
-            <div key={title}
-              className="rounded-xl bg-white p-5 shadow-sm border border-gray-100
-                         flex items-start gap-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center
-                              rounded-full bg-[#1a3a6b]">
-                <Icon size={18} className="text-[#f4a700]" />
+        <div className={`rounded-2xl border border-gray-100 bg-white p-8 shadow-sm ${cards.length ? "lg:col-span-2" : "mx-auto w-full max-w-2xl"}`}>
+          <h3 className="mb-6 text-xl font-bold text-[#1a3a6b]">Send us a message</h3>
+          {sent ? (
+            <div role="status" className="space-y-4 text-center">
+              <CheckCircle2 size={40} className="mx-auto text-green-600" />
+              <p className="text-gray-700">{sent}</p>
+              <button onClick={() => setSent("")} className="text-sm font-semibold text-[#1a3a6b] hover:underline">
+                Send another message
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={submit} className="space-y-5">
+              {error && (
+                <p role="alert" className="flex items-start gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                  <AlertCircle size={18} className="mt-0.5 shrink-0" /> {error}
+                </p>
+              )}
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                {field("name", "Your name", { required: true, maxLength: 100, autoComplete: "name" })}
+                {field("email", "Email address", { type: "email", required: true, autoComplete: "email" })}
+              </div>
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                {field("subject", "Subject", { required: true, maxLength: 150, placeholder: "e.g. Certificate not received" })}
+                {field("reference", "Request ID (optional)", { maxLength: 30, placeholder: "e.g. VR-12" })}
               </div>
               <div>
-                <h4 className="font-semibold text-[#1a3a6b] mb-1">{title}</h4>
-                {lines.map((l) => <p key={l} className="text-sm text-gray-600">{l}</p>)}
+                <label htmlFor="ct-message" className="mb-1.5 block text-sm font-medium text-gray-700">Message</label>
+                <textarea id="ct-message" name="message" rows={5} required maxLength={3000}
+                  value={form.message} onChange={change} placeholder="Describe your question…"
+                  className={inputClass(fieldErrors.message)} />
+                {fieldErrors.message && <p className="mt-1 text-xs text-red-600">{fieldErrors.message}</p>}
               </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Contact form */}
-        <div className="lg:col-span-2 rounded-2xl bg-white p-8 shadow border border-gray-100">
-          <h3 className="text-xl font-bold text-[#1a3a6b] mb-6">Send us a Message</h3>
-          <form className="space-y-5">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">Your Name</label>
-                <input placeholder="Full name"
-                  className="w-full rounded-lg border border-gray-300 px-4 py-2.5
-                             focus:border-[#1a3a6b] focus:outline-none focus:ring-2
-                             focus:ring-[#1a3a6b]/20 text-gray-800" />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">Email</label>
-                <input type="email" placeholder="you@example.com"
-                  className="w-full rounded-lg border border-gray-300 px-4 py-2.5
-                             focus:border-[#1a3a6b] focus:outline-none focus:ring-2
-                             focus:ring-[#1a3a6b]/20 text-gray-800" />
-              </div>
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-gray-700">Subject</label>
-              <input placeholder="e.g. Certificate not received"
-                className="w-full rounded-lg border border-gray-300 px-4 py-2.5
-                           focus:border-[#1a3a6b] focus:outline-none focus:ring-2
-                           focus:ring-[#1a3a6b]/20 text-gray-800" />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-gray-700">Application ID (if applicable)</label>
-              <input placeholder="e.g. VR-001"
-                className="w-full rounded-lg border border-gray-300 px-4 py-2.5
-                           focus:border-[#1a3a6b] focus:outline-none focus:ring-2
-                           focus:ring-[#1a3a6b]/20 text-gray-800" />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-gray-700">Message</label>
-              <textarea rows={5} placeholder="Describe your issue or query..."
-                className="w-full rounded-lg border border-gray-300 px-4 py-2.5
-                           focus:border-[#1a3a6b] focus:outline-none focus:ring-2
-                           focus:ring-[#1a3a6b]/20 text-gray-800 resize-none" />
-            </div>
-            <button type="submit"
-              className="flex items-center gap-2 rounded-lg bg-[#1a3a6b] px-8
-                         py-3 font-semibold text-white hover:bg-[#152f58] transition-colors">
-              <Send size={16} /> Send Message
-            </button>
-          </form>
+              {/* Honeypot for bots - hidden from people and screen readers */}
+              <input name="website" value={form.website} onChange={change} tabIndex={-1}
+                autoComplete="off" aria-hidden="true" className="hidden" />
+              <button type="submit" disabled={busy}
+                className="inline-flex items-center gap-2 rounded-lg bg-[#1a3a6b] px-6 py-3 font-semibold text-white hover:bg-[#152f58] disabled:opacity-60">
+                {busy ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />} Send message
+              </button>
+            </form>
+          )}
         </div>
       </div>
     </div>

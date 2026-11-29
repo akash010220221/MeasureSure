@@ -1,4 +1,4 @@
-import { ShieldCheck, Scale, Users, Award, FileText, CheckCircle } from "lucide-react";
+import { ShieldCheck, Scale, Users, Award } from "lucide-react";
 
 export default function AboutPage() {
   return (
@@ -7,8 +7,8 @@ export default function AboutPage() {
       <div className="bg-[#1a3a6b] px-6 py-12 text-white text-center">
         <h2 className="text-3xl font-bold mb-2">About MeasureSure</h2>
         <p className="text-blue-300 max-w-2xl mx-auto">
-          A Government of India initiative for digital verification of weighing
-          and measuring instruments under the Legal Metrology Act, 2009.
+          An online system for the verification of weighing and measuring
+          instruments, built around the requirements of the Legal Metrology Act, 2009.
         </p>
       </div>
 

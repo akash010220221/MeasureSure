@@ -183,6 +183,8 @@ REST_FRAMEWORK = {
         "login": os.getenv("LOGIN_RATE", "20/min"),
         # Password-reset / resend-verification emails per IP address
         "auth_email": os.getenv("AUTH_EMAIL_RATE", "5/hour"),
+        # Public contact-form messages per IP address
+        "contact": os.getenv("CONTACT_RATE", "5/hour"),
     },
 }
 
@@ -235,6 +237,8 @@ EMAIL_BACKEND = os.getenv("EMAIL_BACKEND") or (
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL") or (
     f"MeasureSure <{EMAIL_HOST_USER or 'no-reply@measuresure.local'}>"
 )
+# Where contact-form messages go (defaults to the sending account)
+SUPPORT_EMAIL = os.getenv("SUPPORT_EMAIL") or EMAIL_HOST_USER
 # Master switch for workflow notification emails
 EMAIL_NOTIFICATIONS_ENABLED = _env_bool("EMAIL_NOTIFICATIONS_ENABLED", True)
 

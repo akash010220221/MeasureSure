@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
-import { Scale, Mail, Phone, MapPin, ExternalLink } from "lucide-react";
+import { Scale, Mail, Phone, MapPin } from "lucide-react";
+import { SITE, addressLines } from "../constants/site";
 
 export default function Footer() {
   return (
@@ -18,7 +19,7 @@ export default function Footer() {
               </div>
               <div>
                 <p className="font-bold text-white">MeasureSure</p>
-                <p className="text-xs text-blue-300">Government of India</p>
+                <p className="text-xs text-blue-300">{SITE.authority}</p>
               </div>
             </div>
             <p className="text-sm leading-relaxed text-blue-300">
@@ -83,19 +84,24 @@ export default function Footer() {
               Contact Us
             </h4>
             <ul className="space-y-3 text-sm">
-              <li className="flex items-start gap-2">
-                <MapPin size={15} className="mt-0.5 shrink-0 text-[#f4a700]" />
-                <span>Department of Legal Metrology,<br />
-                  Ministry of Consumer Affairs,<br />
-                  New Delhi – 110001</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Phone size={15} className="text-[#f4a700]" />
-                <span>1800-XXX-XXXX (Toll Free)</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Mail size={15} className="text-[#f4a700]" />
-                <span>support@measuresure.gov.in</span>
+              {SITE.address && (
+                <li className="flex items-start gap-2">
+                  <MapPin size={15} className="mt-0.5 shrink-0 text-[#f4a700]" />
+                  <span>{addressLines().map((l) => <span key={l} className="block">{l}</span>)}</span>
+                </li>
+              )}
+              {SITE.helpline && (
+                <li className="flex items-center gap-2">
+                  <Phone size={15} className="text-[#f4a700]" /><span>{SITE.helpline}</span>
+                </li>
+              )}
+              {SITE.email && (
+                <li className="flex items-center gap-2">
+                  <Mail size={15} className="text-[#f4a700]" /><span className="break-all">{SITE.email}</span>
+                </li>
+              )}
+              <li>
+                <Link to="/contact" className="text-[#f4a700] hover:underline">Send us a message</Link>
               </li>
             </ul>
           </div>
@@ -107,7 +113,7 @@ export default function Footer() {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center
                         justify-between gap-2 text-xs text-blue-400">
           <p>
-            © {new Date().getFullYear()} MeasureSure — Government of India. All Rights Reserved.
+            © {new Date().getFullYear()} MeasureSure. All rights reserved.
           </p>
           <div className="flex flex-wrap gap-4">
             {["Privacy Policy", "Terms of Use", "Disclaimer", "Sitemap",

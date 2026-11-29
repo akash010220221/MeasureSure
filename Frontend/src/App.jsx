@@ -16,6 +16,7 @@ import VerificationForm from "./pages/VerificationForm";
 import TrackStatus      from "./pages/TrackStatus";
 import ContactPage      from "./pages/ContactPage";
 import AboutPage        from "./pages/AboutPage";
+import ServicesPage     from "./pages/ServicesPage";
 import NotFoundPage     from "./pages/NotFoundPage";
 import ApplicantDashboard from "./pages/ApplicantDashboard";
 import OfficerDesk        from "./pages/officer/OfficerDesk";
@@ -35,7 +36,7 @@ function Layout() {
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />
-      <main className="flex-1"><Outlet /></main>
+      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none"><Outlet /></main>
       <Footer />
     </div>
   );
@@ -51,6 +52,7 @@ function App() {
             <Route path="/"         element={<LandingPage />} />
             <Route path="/about"    element={<AboutPage />} />
             <Route path="/contact"  element={<ContactPage />} />
+            <Route path="/services" element={<ServicesPage />} />
             <Route path="/login"    element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/forgot-password"                element={<ForgotPasswordPage />} />

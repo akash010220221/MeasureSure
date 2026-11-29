@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import {
-  ShieldCheck, FileText, Search, Award, Clock, Users,
-  CheckCircle, ArrowRight, Scale, Wrench, BookOpen,
+  ShieldCheck, FileText, Search, Award,
+  CheckCircle, ArrowRight, Scale,
   AlertCircle, Phone
 } from "lucide-react";
 
@@ -40,11 +40,12 @@ const SERVICES = [
   },
 ];
 
-const STATS = [
-  { value: "12,400+", label: "Instruments Verified" },
-  { value: "98%",     label: "Approval Rate" },
-  { value: "3–5",     label: "Days Processing Time" },
-  { value: "24/7",    label: "Online Availability" },
+// What the system actually does (no made-up figures)
+const HIGHLIGHTS = [
+  { value: "Online",  label: "Apply, upload documents & pay" },
+  { value: "Live",    label: "Status tracking with email updates" },
+  { value: "MPE",     label: "Checked automatically (OIML R 76)" },
+  { value: "QR",      label: "Verifiable digital certificates" },
 ];
 
 const HOW_IT_WORKS = [
@@ -55,28 +56,9 @@ const HOW_IT_WORKS = [
   { step: "05", title: "Get Certificate",     desc: "Download your digitally signed verification certificate online." },
 ];
 
-const NOTICES = [
-  "New circular issued: All commercial weighing scales above 500 kg must be re-verified by March 2025.",
-  "Online applications are now accepted for Category III accuracy class instruments.",
-  "System maintenance scheduled on 15 Dec 2026, 02:00–04:00 AM IST.",
-];
-
 export default function LandingPage() {
   return (
     <div className="bg-white">
-
-      {/* ── Notice ticker ─────────────────────────────────────────────── */}
-      <div className="bg-amber-50 border-b border-amber-200 px-4 py-2">
-        <div className="mx-auto flex max-w-7xl items-start gap-3">
-          <span className="shrink-0 rounded bg-red-600 px-2 py-0.5 text-xs
-                           font-bold text-white">NOTICE</span>
-          <div className="overflow-hidden text-sm text-amber-900">
-            <p className="animate-pulse">
-              {NOTICES[0]}
-            </p>
-          </div>
-        </div>
-      </div>
 
       {/* ── Hero section ──────────────────────────────────────────────── */}
       <section className="relative overflow-hidden bg-gradient-to-br
@@ -98,7 +80,7 @@ export default function LandingPage() {
               <div className="mb-4 inline-flex items-center gap-2 rounded-full
                               bg-white/10 px-4 py-1.5 text-sm text-blue-200">
                 <ShieldCheck size={14} />
-                Government of India — Certified Platform
+                Legal Metrology · Online Verification
               </div>
               <h2 className="mb-6 text-4xl font-extrabold leading-tight lg:text-5xl">
                 Online Verification of<br />
@@ -156,10 +138,10 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ── Stats bar ─────────────────────────────────────────────────── */}
+      {/* ── Highlights bar ────────────────────────────────────────────── */}
       <section className="bg-[#f4a700] px-6 py-6">
         <div className="mx-auto grid max-w-7xl grid-cols-2 gap-4 md:grid-cols-4">
-          {STATS.map(({ value, label }) => (
+          {HIGHLIGHTS.map(({ value, label }) => (
             <div key={label} className="text-center">
               <p className="text-3xl font-extrabold text-[#1a3a6b]">{value}</p>
               <p className="text-sm font-medium text-[#1a3a6b]/80">{label}</p>
@@ -229,29 +211,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ── Notices section ───────────────────────────────────────────── */}
-      <section className="bg-[#f0f4ff] px-6 py-12">
-        <div className="mx-auto max-w-7xl">
-          <div className="mb-6 flex items-center gap-3">
-            <BookOpen size={22} className="text-[#1a3a6b]" />
-            <h3 className="text-xl font-bold text-[#1a3a6b]">
-              Notices &amp; Circulars
-            </h3>
-          </div>
-          <div className="space-y-3">
-            {NOTICES.map((notice, i) => (
-              <div key={i}
-                className="flex items-start gap-3 rounded-lg bg-white p-4 shadow-sm
-                           border-l-4 border-[#1a3a6b]">
-                <span className="mt-0.5 shrink-0 rounded bg-red-100 px-2 py-0.5
-                                 text-xs font-bold text-red-700">NEW</span>
-                <p className="text-sm text-gray-700">{notice}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* ── CTA Banner ────────────────────────────────────────────────── */}
       <section className="bg-[#1a3a6b] px-6 py-14 text-center text-white">
         <Scale size={48} className="mx-auto mb-4 text-[#f4a700]" />
@@ -259,8 +218,8 @@ export default function LandingPage() {
           Get Your Instrument Verified Today
         </h3>
         <p className="mb-8 text-blue-300">
-          Join thousands of businesses that trust MeasureSure for legal
-          compliance and certification.
+          Apply online, follow every step by email, and receive a certificate
+          anyone can verify with a QR code.
         </p>
         <div className="flex flex-wrap justify-center gap-4">
           <Link to="/register"
