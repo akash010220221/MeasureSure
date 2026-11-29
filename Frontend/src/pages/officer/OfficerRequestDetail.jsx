@@ -7,6 +7,7 @@ import api, { parseApiError } from "../../api";
 import StatusBadge from "../../components/StatusBadge";
 import StatusTimeline from "../../components/StatusTimeline";
 import InspectionPanel from "../../components/InspectionPanel";
+import AssignmentPanel from "../../components/AssignmentPanel";
 import { formatCapacity } from "../../constants/instrument";
 
 const ACTIONS = {
@@ -256,6 +257,14 @@ export default function OfficerRequestDetail() {
           <ActionPanel vr={vr} onDone={(data) => setState({ id, vr: data, error: "" })} />
         </Card>
 
+        {vr.can_assign && (
+          <Card title="Assignment">
+            {/* key resets the dropdown whenever the assignment changes */}
+            <AssignmentPanel key={vr.assigned_officer ?? "none"} vr={vr}
+              onDone={(data) => setState({ id, vr: data, error: "" })} />
+          </Card>
+        )}
+
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Card title="Instrument">
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
@@ -287,7 +296,7 @@ export default function OfficerRequestDetail() {
         )}
 
         <Card title="History">
-          <StatusTimeline history={vr.history} />
+          <StatusTimeline history={vr.history} assignments={vr.assignments} />
         </Card>
       </div>
     </div>

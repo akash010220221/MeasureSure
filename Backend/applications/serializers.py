@@ -1,3 +1,4 @@
+from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from rest_framework import serializers
 
@@ -5,7 +6,7 @@ from inspections.serializers import InspectionSerializer
 from instruments.models import Instrument
 from instruments.serializers import INSTRUMENT_INPUT_FIELDS, InstrumentSerializer
 
-from .models import StatusChange, VerificationRequest
+from .models import AssignmentChange, StatusChange, VerificationRequest
 from .services import allowed_transitions_for, open_verification_request
 
 
@@ -60,17 +61,47 @@ class StatusChangeSerializer(serializers.ModelSerializer):
         return _display_name(obj.changed_by)
 
 
+class AssignmentChangeSerializer(serializers.ModelSerializer):
+    from_officer_name = serializers.SerializerMethodField()
+    to_officer_name   = serializers.SerializerMethodField()
+    changed_by_name   = serializers.SerializerMethodField()
+    changed_by_role   = serializers.CharField(source="changed_by.role", read_only=True)
+
+    class Meta:
+        model = AssignmentChange
+        fields = [
+            "id", "from_officer", "from_officer_name", "to_officer", "to_officer_name",
+            "changed_by_name", "changed_by_role", "created_at",
+        ]
+        read_only_fields = fields
+
+    def get_from_officer_name(self, obj):
+        return _display_name(obj.from_officer)
+
+    def get_to_officer_name(self, obj):
+        return _display_name(obj.to_officer)
+
+    def get_changed_by_name(self, obj):
+        return _display_name(obj.changed_by)
+
+
 class VerificationRequestDetailSerializer(VerificationRequestSerializer):
     """Single request: adds the audit trail, inspection and the caller's next moves."""
 
     history             = StatusChangeSerializer(many=True, read_only=True)
+    assignments         = AssignmentChangeSerializer(many=True, read_only=True)
     inspection          = serializers.SerializerMethodField()
     allowed_transitions = serializers.SerializerMethodField()
+    can_assign          = serializers.SerializerMethodField()
 
     class Meta(VerificationRequestSerializer.Meta):
         fields = [*VerificationRequestSerializer.Meta.fields,
-                  "history", "inspection", "allowed_transitions"]
+                  "history", "assignments", "inspection", "allowed_transitions", "can_assign"]
         read_only_fields = fields
+
+    def get_can_assign(self, obj):
+        request = self.context.get("request")
+        return bool(request and request.user.role == "admin" and obj.is_open)
 
     def get_inspection(self, obj):
         inspection = getattr(obj, "inspection", None)  # reverse OneToOne raises if missing
@@ -79,6 +110,14 @@ class VerificationRequestDetailSerializer(VerificationRequestSerializer):
     def get_allowed_transitions(self, obj):
         request = self.context.get("request")
         return allowed_transitions_for(request.user, obj) if request else []
+
+
+class AssignSerializer(serializers.Serializer):
+    """POST body for /api/verification-requests/<pk>/assign/  ({"officer": null} unassigns)"""
+
+    officer = serializers.PrimaryKeyRelatedField(
+        queryset=get_user_model().objects.all(), allow_null=True
+    )
 
 
 class TransitionSerializer(serializers.Serializer):

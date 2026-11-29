@@ -5,7 +5,7 @@ from rest_framework.exceptions import PermissionDenied
 
 from inspections.models import Inspection
 
-from .models import StatusChange, VerificationRequest
+from .models import AssignmentChange, StatusChange, VerificationRequest
 
 Status = VerificationRequest.Status
 
@@ -131,6 +131,9 @@ def transition_request(vr_id, user, to_status, remarks="", scheduled_at=None, lo
     # The first officer to act takes ownership of the request
     if vr.assigned_officer_id is None and user.role == "officer":
         vr.assigned_officer = user
+        AssignmentChange.objects.create(
+            request=vr, from_officer=None, to_officer=user, changed_by=user
+        )
 
     from_status = vr.status
     vr.status = to_status
@@ -175,3 +178,47 @@ def complete_inspection(inspection_id, user, notes=""):
     inspection.notes = (notes or "").strip()
     inspection.save()
     return inspection
+
+
+# ── Admin: assign / reassign an officer ─────────────────────────────────────
+
+def assignment_error(vr, officer):
+    """Reason `officer` (or None = unassign) cannot be set on `vr`, else None."""
+    if not vr.is_open:
+        return "Closed requests cannot be reassigned."
+    if officer is None:
+        if vr.status == Status.INSPECTION_SCHEDULED:
+            return "An inspection is scheduled. Assign another officer instead of unassigning."
+        return None
+    if officer.role != "officer" or not officer.is_active:
+        return "Choose an active Verification Officer."
+    return None
+
+
+@transaction.atomic
+def assign_officer(vr_id, officer, by):
+    """Set the handling officer (None to unassign) and log the change."""
+    vr = VerificationRequest.objects.select_for_update().get(pk=vr_id)
+
+    error = assignment_error(vr, officer)
+    if error:
+        raise serializers.ValidationError({"officer": [error]})
+
+    new_id = officer.id if officer else None
+    if vr.assigned_officer_id == new_id:
+        return vr  # nothing to change
+
+    previous = vr.assigned_officer
+    vr.assigned_officer = officer
+    vr.save(update_fields=["assigned_officer", "updated_at"])
+
+    # A scheduled inspection moves to the new officer as well
+    if officer is not None:
+        Inspection.objects.filter(
+            request=vr, status=Inspection.Status.SCHEDULED
+        ).update(officer=officer, updated_at=timezone.now())
+
+    AssignmentChange.objects.create(
+        request=vr, from_officer=previous, to_officer=officer, changed_by=by
+    )
+    return vr

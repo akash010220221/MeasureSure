@@ -110,3 +110,139 @@ class SubmitVerificationTests(APITestCase):
         self.assertEqual(res.status_code, 201, res.json())
         self.assertEqual(res.json()["instrument_detail"]["accuracy_class_display"],
                          "Class III (Medium)")
+
+
+class AssignmentTests(APITestCase):
+    def setUp(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        self.alice = make_user("alice@example.com")
+        self.off1 = make_user("off1@example.com", role="officer")
+        self.off2 = make_user("off2@example.com", role="officer")
+        self.admin = make_user("admin@example.com", role="admin")
+        inst = Instrument.objects.create(owner=self.alice, name="Scale", serial_number="SN-1")
+        self.vr = VerificationRequest.objects.create(applicant=self.alice, instrument=inst)
+        self.url = f"/api/verification-requests/{self.vr.id}/assign/"
+        self.future = (timezone.now() + timedelta(days=1)).isoformat()
+
+    def assign(self, user, officer_id):
+        self.client.force_authenticate(user)
+        return self.client.post(self.url, {"officer": officer_id}, format="json")
+
+    def test_admin_assigns_and_reassigns_with_audit_log(self):
+        res = self.assign(self.admin, self.off1.id)
+        self.assertEqual(res.status_code, 200, res.json())
+        self.assertEqual(res.json()["assigned_officer"], self.off1.id)
+        res = self.assign(self.admin, self.off2.id)
+        log = res.json()["assignments"]
+        self.assertEqual([(a["from_officer"], a["to_officer"]) for a in log],
+                         [(None, self.off1.id), (self.off1.id, self.off2.id)])
+        self.assertTrue(res.json()["can_assign"])
+
+    def test_assigned_officer_gets_access_others_locked_out(self):
+        self.assign(self.admin, self.off2.id)
+        self.client.force_authenticate(self.off1)
+        res = self.client.post(f"/api/verification-requests/{self.vr.id}/transition/",
+                               {"to_status": "under_review"})
+        self.assertEqual(res.status_code, 403)
+        self.client.force_authenticate(self.off2)
+        res = self.client.post(f"/api/verification-requests/{self.vr.id}/transition/",
+                               {"to_status": "under_review"})
+        self.assertEqual(res.status_code, 200)
+
+    def test_only_admin_can_assign(self):
+        self.assertEqual(self.assign(self.off1, self.off1.id).status_code, 403)
+        self.assertEqual(self.assign(self.alice, self.off1.id).status_code, 403)
+
+    def test_cannot_assign_non_officer_or_inactive(self):
+        self.assertEqual(self.assign(self.admin, self.alice.id).status_code, 400)
+        self.off1.is_active = False
+        self.off1.save()
+        self.assertEqual(self.assign(self.admin, self.off1.id).status_code, 400)
+
+    def test_cannot_reassign_closed_request(self):
+        self.vr.status = "approved"
+        self.vr.save()
+        res = self.assign(self.admin, self.off1.id)
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("Closed", res.json()["officer"][0])
+
+    def test_reassign_moves_scheduled_inspection_and_blocks_unassign(self):
+        from inspections.models import Inspection
+
+        self.assign(self.admin, self.off1.id)
+        self.client.force_authenticate(self.off1)
+        base = f"/api/verification-requests/{self.vr.id}/transition/"
+        self.client.post(base, {"to_status": "under_review"})
+        self.client.post(base, {"to_status": "inspection_scheduled", "scheduled_at": self.future})
+
+        self.assertEqual(self.assign(self.admin, None).status_code, 400)
+        self.assertEqual(self.assign(self.admin, self.off2.id).status_code, 200)
+        self.assertEqual(Inspection.objects.get(request=self.vr).officer, self.off2)
+
+    def test_self_claim_is_logged(self):
+        self.client.force_authenticate(self.off1)
+        res = self.client.post(f"/api/verification-requests/{self.vr.id}/transition/",
+                               {"to_status": "under_review"})
+        log = res.json()["assignments"]
+        self.assertEqual(len(log), 1)
+        self.assertEqual(log[0]["to_officer"], self.off1.id)
+        self.assertFalse(res.json()["can_assign"])  # officers don't get the assign control
+
+    def test_officer_list_with_workload_and_filter(self):
+        self.assign(self.admin, self.off1.id)
+        self.client.force_authenticate(self.admin)
+        rows = {r["email"]: r["open_requests"] for r in self.client.get("/api/auth/officers/").json()}
+        self.assertEqual(rows, {"off1@example.com": 1, "off2@example.com": 0})
+        res = self.client.get(f"/api/verification-requests/?assigned={self.off1.id}")
+        self.assertEqual([r["id"] for r in res.json()], [self.vr.id])
+        self.client.force_authenticate(self.alice)
+        self.assertEqual(self.client.get("/api/auth/officers/").status_code, 403)
+
+
+class AdminAssignmentTests(APITestCase):
+    def setUp(self):
+        self.su = User.objects.create_superuser(
+            username="root", email="root@example.com", password="Str0ng-pass-123",
+            first_name="Root", last_name="Admin",
+        )
+        self.alice = make_user("alice@example.com")
+        self.off1 = make_user("off1@example.com", role="officer")
+        inst = Instrument.objects.create(owner=self.alice, name="Scale", serial_number="SN-1")
+        self.vr = VerificationRequest.objects.create(applicant=self.alice, instrument=inst)
+        self.client.force_login(self.su)
+
+    def test_change_form_assigns_through_service(self):
+        url = f"/admin/applications/verificationrequest/{self.vr.id}/change/"
+        self.assertEqual(self.client.get(url).status_code, 200)
+        res = self.client.post(url, {
+            "assigned_officer": self.off1.id,
+            # empty inline management forms
+            "assignments-TOTAL_FORMS": 0, "assignments-INITIAL_FORMS": 0,
+            "history-TOTAL_FORMS": 0, "history-INITIAL_FORMS": 0,
+        })
+        self.assertEqual(res.status_code, 302)
+        self.vr.refresh_from_db()
+        self.assertEqual(self.vr.assigned_officer, self.off1)
+        self.assertEqual(self.vr.assignments.get().changed_by, self.su)
+
+    def test_change_form_rejects_non_officer(self):
+        url = f"/admin/applications/verificationrequest/{self.vr.id}/change/"
+        res = self.client.post(url, {
+            "assigned_officer": self.alice.id,
+            "assignments-TOTAL_FORMS": 0, "assignments-INITIAL_FORMS": 0,
+            "history-TOTAL_FORMS": 0, "history-INITIAL_FORMS": 0,
+        })
+        self.assertEqual(res.status_code, 200)  # form redisplayed with an error
+        self.vr.refresh_from_db()
+        self.assertIsNone(self.vr.assigned_officer)
+
+    def test_bulk_assign_action(self):
+        res = self.client.post("/admin/applications/verificationrequest/", {
+            "action": f"assign_to_officer_{self.off1.id}",
+            "_selected_action": [self.vr.id],
+        })
+        self.assertEqual(res.status_code, 302)
+        self.vr.refresh_from_db()
+        self.assertEqual(self.vr.assigned_officer, self.off1)

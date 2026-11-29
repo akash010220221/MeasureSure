@@ -103,3 +103,18 @@ class AdminUserSerializer(serializers.ModelSerializer):
             "is_active", "is_staff", "date_joined",
         ]
         read_only_fields = ["id", "date_joined"]
+
+
+class OfficerSerializer(serializers.ModelSerializer):
+    """Officer choice for assignment, with current workload."""
+
+    name          = serializers.SerializerMethodField()
+    open_requests = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model  = User
+        fields = ["id", "name", "email", "open_requests"]
+        read_only_fields = fields
+
+    def get_name(self, obj):
+        return obj.get_full_name() or obj.username

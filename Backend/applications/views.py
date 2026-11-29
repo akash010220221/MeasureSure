@@ -4,18 +4,19 @@ from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from accounts.permissions import IsApplicant, IsOfficerOrAdmin
+from accounts.permissions import IsAdminRole, IsApplicant, IsOfficerOrAdmin
 
 from instruments.models import Instrument
 
 from .models import VerificationRequest
 from .serializers import (
+    AssignSerializer,
     TransitionSerializer,
     VerificationRequestDetailSerializer,
     VerificationRequestSerializer,
     VerificationSubmissionSerializer,
 )
-from .services import open_verification_request, transition_request
+from .services import assign_officer, open_verification_request, transition_request
 
 
 def requests_visible_to(user):
@@ -30,7 +31,7 @@ def requests_visible_to(user):
 class VerificationRequestList(generics.ListAPIView):
     """GET /api/verification-requests/
        Applicants: their own requests. Officers/admins: all requests.
-       Optional filters: ?status=submitted  ?assigned=me|unassigned (staff)"""
+       Optional filters: ?status=submitted  ?assigned=me|unassigned|<officer id> (staff)"""
 
     serializer_class = VerificationRequestSerializer
     permission_classes = [IsAuthenticated]
@@ -45,6 +46,8 @@ class VerificationRequestList(generics.ListAPIView):
             qs = qs.filter(assigned_officer=self.request.user)
         elif assigned == "unassigned":
             qs = qs.filter(assigned_officer__isnull=True)
+        elif assigned and assigned.isdigit():
+            qs = qs.filter(assigned_officer_id=int(assigned))
         return qs
 
 
@@ -58,7 +61,8 @@ class VerificationRequestDetail(generics.RetrieveAPIView):
     @staticmethod
     def get_queryset_for(user):
         return requests_visible_to(user).prefetch_related(
-            "history__changed_by", "inspection__readings", "inspection__officer"
+            "history__changed_by", "inspection__readings", "inspection__officer",
+            "assignments__from_officer", "assignments__to_officer", "assignments__changed_by",
         )
 
     def get_queryset(self):
@@ -108,5 +112,21 @@ class VerificationRequestTransition(generics.GenericAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         transition_request(pk, request.user, **serializer.validated_data)
+        vr = VerificationRequestDetail.get_queryset_for(request.user).get(pk=pk)
+        return Response(VerificationRequestDetailSerializer(vr, context={"request": request}).data)
+
+
+class VerificationRequestAssign(generics.GenericAPIView):
+    """POST /api/verification-requests/<pk>/assign/   (admin role only)
+       Body: { "officer": <user id> }  or  { "officer": null } to unassign."""
+
+    serializer_class = AssignSerializer
+    permission_classes = [IsAuthenticated, IsAdminRole]
+
+    def post(self, request, pk):
+        get_object_or_404(VerificationRequest, pk=pk)
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        assign_officer(pk, serializer.validated_data["officer"], request.user)
         vr = VerificationRequestDetail.get_queryset_for(request.user).get(pk=pk)
         return Response(VerificationRequestDetailSerializer(vr, context={"request": request}).data)

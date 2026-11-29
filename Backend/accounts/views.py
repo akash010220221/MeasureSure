@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.db.models import Count, Q
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -7,8 +8,8 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from .serializers import RegisterSerializer, UserProfileSerializer, AdminUserSerializer
-from .permissions import IsAdminRole
+from .serializers import AdminUserSerializer, OfficerSerializer, RegisterSerializer, UserProfileSerializer
+from .permissions import IsAdminRole, IsOfficerOrAdmin
 
 User = get_user_model()
 
@@ -123,3 +124,27 @@ class AdminUserDetailView(generics.RetrieveUpdateAPIView):
     queryset           = User.objects.all()
     serializer_class   = AdminUserSerializer
     permission_classes = [IsAuthenticated, IsAdminRole]
+
+
+class OfficerListView(generics.ListAPIView):
+    """
+    GET /api/auth/officers/
+    Officers and admins: active Verification Officers with their number of
+    open assigned requests (used for assignment dropdowns and filters).
+    """
+    serializer_class   = OfficerSerializer
+    permission_classes = [IsAuthenticated, IsOfficerOrAdmin]
+    pagination_class   = None
+
+    def get_queryset(self):
+        from applications.models import VerificationRequest
+
+        open_statuses = list(VerificationRequest.OPEN_STATUSES)
+        return (
+            User.objects.filter(role=User.Role.OFFICER, is_active=True)
+            .annotate(open_requests=Count(
+                "assigned_requests",
+                filter=Q(assigned_requests__status__in=open_statuses),
+            ))
+            .order_by("first_name", "last_name", "email")
+        )

@@ -19,7 +19,9 @@ export default function OfficerDesk() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [tab, setTab] = useState("new");
-  const [mineOnly, setMineOnly] = useState(false);
+  // "all" | "me" | "unassigned" | "<officer id>"
+  const [owner, setOwner] = useState(user.role === "officer" ? "me" : "all");
+  const [officers, setOfficers] = useState([]);
 
   useEffect(() => {
     api
@@ -27,12 +29,16 @@ export default function OfficerDesk() {
       .then(({ data }) => setRequests(data))
       .catch((err) => setError(parseApiError(err).message))
       .finally(() => setLoading(false));
+    // Officer list only feeds the filter; the desk still works without it
+    api.get("auth/officers/").then(({ data }) => setOfficers(data)).catch(() => {});
   }, []);
 
-  const scoped = useMemo(
-    () => (mineOnly ? requests.filter((r) => r.assigned_officer === user.id) : requests),
-    [requests, mineOnly, user.id]
-  );
+  const scoped = useMemo(() => {
+    if (owner === "all") return requests;
+    if (owner === "unassigned") return requests.filter((r) => !r.assigned_officer);
+    const officerId = owner === "me" ? user.id : Number(owner);
+    return requests.filter((r) => r.assigned_officer === officerId);
+  }, [requests, owner, user.id]);
   const counts = Object.fromEntries(
     TABS.map((t) => [t.key, scoped.filter((r) => t.statuses.includes(r.status)).length])
   );
@@ -52,11 +58,25 @@ export default function OfficerDesk() {
               Review applications, schedule inspections and record decisions.
             </p>
           </div>
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700">
-            <input type="checkbox" className="rounded" checked={mineOnly}
-              onChange={(e) => setMineOnly(e.target.checked)} />
-            Only requests assigned to me
-          </label>
+          <div className="flex items-center gap-2 text-sm text-gray-700">
+            <label htmlFor="owner-filter">Show:</label>
+            <select id="owner-filter" value={owner} onChange={(e) => setOwner(e.target.value)}
+              className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm
+                         focus:border-[#1a3a6b] focus:outline-none focus:ring-2 focus:ring-[#1a3a6b]/20">
+              <option value="all">All requests</option>
+              {user.role === "officer" && <option value="me">Assigned to me</option>}
+              <option value="unassigned">Unassigned</option>
+              {officers.length > 0 && (
+                <optgroup label="By officer">
+                  {officers
+                    .filter((o) => o.id !== user.id)
+                    .map((o) => (
+                      <option key={o.id} value={o.id}>{o.name} · {o.open_requests} open</option>
+                    ))}
+                </optgroup>
+              )}
+            </select>
+          </div>
         </div>
 
         {/* Tabs */}
@@ -117,7 +137,13 @@ export default function OfficerDesk() {
                         <p className="text-xs text-gray-500">{r.applicant_email}</p>
                       </td>
                       <td className="py-3 pr-4 text-gray-600">
-                        {r.assigned_officer === user.id ? "You" : r.assigned_officer_name || "—"}
+                        {r.assigned_officer === user.id
+                          ? "You"
+                          : r.assigned_officer_name || (
+                            <span className="rounded bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
+                              Unassigned
+                            </span>
+                          )}
                       </td>
                       <td className="py-3 pr-4"><StatusBadge status={r.status} /></td>
                       <td className="py-3 text-gray-500">{new Date(r.created_at).toLocaleDateString()}</td>

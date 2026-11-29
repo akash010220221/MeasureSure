@@ -164,7 +164,7 @@ export default function TrackStatus() {
 
             <div className="mt-6 border-t pt-5">
               <h4 className="mb-3 font-semibold text-gray-800">Progress</h4>
-              <StatusTimeline history={result.history} />
+              <StatusTimeline history={result.history} assignments={result.assignments} />
             </div>
           </div>
         )}

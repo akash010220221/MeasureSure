@@ -100,3 +100,29 @@ class StatusChange(models.Model):
 
     def __str__(self):
         return f"{self.request.reference}: {self.from_status or '—'} → {self.to_status}"
+
+
+class AssignmentChange(models.Model):
+    """Audit trail of who was assigned to a request, and by whom."""
+
+    request = models.ForeignKey(
+        VerificationRequest, on_delete=models.PROTECT, related_name="assignments"
+    )
+    from_officer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="+",
+    )
+    to_officer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="+",
+    )
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="assignment_changes"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def __str__(self):
+        return f"{self.request.reference}: {self.from_officer or '—'} → {self.to_officer or '—'}"

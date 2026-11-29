@@ -13,6 +13,9 @@ urlpatterns = [
     # Authenticated user profile
     path("profile/",       views.ProfileView.as_view(),   name="auth-profile"),
 
+    # Officers (for assignment dropdowns / filters)
+    path("officers/",      views.OfficerListView.as_view(),         name="officer-list"),
+
     # Admin user management
     path("users/",         views.AdminUserListView.as_view(),       name="admin-user-list"),
     path("users/<int:pk>/", views.AdminUserDetailView.as_view(),    name="admin-user-detail"),
