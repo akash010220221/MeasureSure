@@ -70,30 +70,30 @@ export default function DocumentsPanel({ requestId, documents = [], canUpload = 
   return (
     <div className="space-y-4">
       {documents.length === 0 ? (
-        <p className="text-sm text-gray-400">{t("No documents uploaded yet.")}</p>
+        <p className="text-sm text-slate-400">{t("No documents uploaded yet.")}</p>
       ) : (
-        <ul className="divide-y rounded-xl border border-gray-100">
+        <ul className="divide-y rounded-xl border border-line">
           {documents.map((d) => {
             const Icon = d.content_type.startsWith("image/") ? ImageIcon : FileText;
             return (
               <li key={d.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <Icon size={20} className="shrink-0 text-[#1a3a6b]" aria-hidden="true" />
+                <Icon size={20} className="shrink-0 text-ink" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-gray-800" title={d.original_name}>
+                  <p className="truncate text-sm font-medium text-slate-800" title={d.original_name}>
                     {d.original_name}
                   </p>
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-slate-500">
                     {t(d.doc_type_display)} · {kb(d.size)} · {d.uploaded_by_name}
                     {d.uploaded_by_role !== "applicant" && ` (${d.uploaded_by_role})`} ·{" "}
                     {new Date(d.uploaded_at).toLocaleDateString()}
                   </p>
                 </div>
                 <button onClick={() => download(d)} aria-label={`Download ${d.original_name}`}
-                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm text-[#1a3a6b] hover:bg-[#1a3a6b]/5">
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm text-ink hover:bg-primary/5">
                   <Download size={15} />{" "}{t("Download")}</button>
                 {d.can_delete && (
                   <button onClick={() => remove(d)} disabled={busy} aria-label={`Delete ${d.original_name}`}
-                    className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50">
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50">
                     <Trash2 size={15} />
                   </button>
                 )}
@@ -104,21 +104,21 @@ export default function DocumentsPanel({ requestId, documents = [], canUpload = 
       )}
 
       {canUpload && (
-        <form onSubmit={upload} className="grid grid-cols-1 items-end gap-3 rounded-xl bg-gray-50 p-4 sm:grid-cols-[14rem_1fr_auto]">
+        <form onSubmit={upload} className="grid grid-cols-1 items-end gap-3 rounded-xl bg-slate-50 p-4 sm:grid-cols-[14rem_1fr_auto]">
           <div>
-            <label htmlFor={`doc-type-${requestId}`} className="mb-1 block text-xs font-medium text-gray-600">{t("Document type")}</label>
+            <label htmlFor={`doc-type-${requestId}`} className="mb-1 block text-xs font-medium text-slate-600">{t("Document type")}</label>
             <select id={`doc-type-${requestId}`} value={docType} onChange={(e) => setDocType(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-[#1a3a6b] focus:outline-none">
+              className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm focus:border-primary focus:outline-none">
               {DOC_TYPES.map((opt) => <option key={opt.value} value={opt.value}>{t(opt.label)}</option>)}
             </select>
           </div>
           <div>
-            <label htmlFor={`doc-file-${requestId}`} className="mb-1 block text-xs font-medium text-gray-600">{t("File (PDF, JPG or PNG, up to")}{" "}{MAX_MB}{" "}{t("MB)")}</label>
+            <label htmlFor={`doc-file-${requestId}`} className="mb-1 block text-xs font-medium text-slate-600">{t("File (PDF, JPG or PNG, up to")}{" "}{MAX_MB}{" "}{t("MB)")}</label>
             <input id={`doc-file-${requestId}`} ref={fileRef} type="file" accept={ACCEPT} required
-              className="block w-full text-sm text-gray-700 file:mr-3 file:rounded-lg file:border-0 file:bg-[#1a3a6b]/10 file:px-3 file:py-2 file:text-sm file:font-medium file:text-[#1a3a6b]" />
+              className="block w-full text-sm text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-primary/10 file:px-3 file:py-2 file:text-sm file:font-medium file:text-ink" />
           </div>
           <button type="submit" disabled={busy}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1a3a6b] px-4 py-2 text-sm font-semibold text-white hover:bg-[#152f58] disabled:opacity-60">
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-60">
             {busy ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}{" "}{t("Upload")}</button>
         </form>
       )}

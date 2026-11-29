@@ -4,6 +4,7 @@ import api, { parseApiError } from "../api";
 import { SITE, addressLines } from "../constants/site";
 import { inputClass } from "../constants/forms";
 import { useT } from "../i18n";
+import PageHeader from "../components/ui/PageHeader";
 
 const EMPTY = { name: "", email: "", subject: "", reference: "", message: "", website: "" };
 
@@ -49,7 +50,7 @@ export default function ContactPage() {
 
   const field = (name, label, props = {}) => (
     <div>
-      <label htmlFor={`ct-${name}`} className="mb-1.5 block text-sm font-medium text-gray-700">{t(label)}</label>
+      <label htmlFor={`ct-${name}`} className="mb-1.5 block text-sm font-medium text-slate-700">{t(label)}</label>
       <input id={`ct-${name}`} name={name} value={form[name]} onChange={change}
         className={inputClass(fieldErrors[name])} {...props} />
       {fieldErrors[name] && <p className="mt-1 text-xs text-red-600">{fieldErrors[name]}</p>}
@@ -57,36 +58,33 @@ export default function ContactPage() {
   );
 
   return (
-    <div className="bg-gray-50 min-h-screen">
-      <div className="bg-[#1a3a6b] px-6 py-12 text-white text-center">
-        <h2 className="text-3xl font-bold mb-2">{t("Contact Us")}</h2>
-        <p className="text-blue-300">{t("Questions about an application or certificate? Send us a message.")}</p>
-      </div>
+    <div className="min-h-screen bg-canvas">
+      <PageHeader eyebrow={t("Help and support")} title={t("Contact Us")} subtitle={t("Questions about an application or certificate? Send us a message.")} />
 
       <div className={`mx-auto max-w-6xl px-6 py-14 grid grid-cols-1 gap-10 ${cards.length ? "lg:grid-cols-3" : ""}`}>
         {cards.length > 0 && (
           <div className="space-y-6">
             {cards.map(({ icon: Icon, title, lines }) => (
-              <div key={t(title)} className="flex items-start gap-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1a3a6b]">
-                  <Icon size={18} className="text-[#f4a700]" />
+              <div key={t(title)} className="flex items-start gap-4 rounded-xl border border-line bg-white p-5 shadow-sm">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink">
+                  <Icon size={18} className="text-accent" />
                 </div>
                 <div>
-                  <h4 className="mb-1 font-semibold text-[#1a3a6b]">{t(title)}</h4>
-                  {lines.map((l) => <p key={l} className="text-sm text-gray-600 break-words">{l}</p>)}
+                  <h4 className="mb-1 font-semibold text-ink">{t(title)}</h4>
+                  {lines.map((l) => <p key={l} className="text-sm text-slate-600 break-words">{l}</p>)}
                 </div>
               </div>
             ))}
           </div>
         )}
 
-        <div className={`rounded-2xl border border-gray-100 bg-white p-8 shadow-sm ${cards.length ? "lg:col-span-2" : "mx-auto w-full max-w-2xl"}`}>
-          <h3 className="mb-6 text-xl font-bold text-[#1a3a6b]">{t("Send us a message")}</h3>
+        <div className={`rounded-xl border border-line bg-white p-8 shadow-sm ${cards.length ? "lg:col-span-2" : "mx-auto w-full max-w-2xl"}`}>
+          <h3 className="mb-6 text-xl font-bold text-ink">{t("Send us a message")}</h3>
           {sent ? (
             <div role="status" className="space-y-4 text-center">
               <CheckCircle2 size={40} className="mx-auto text-green-600" />
-              <p className="text-gray-700">{sent}</p>
-              <button onClick={() => setSent("")} className="text-sm font-semibold text-[#1a3a6b] hover:underline">{t("Send another message")}</button>
+              <p className="text-slate-700">{sent}</p>
+              <button onClick={() => setSent("")} className="text-sm font-semibold text-primary hover:underline">{t("Send another message")}</button>
             </div>
           ) : (
             <form onSubmit={submit} className="space-y-5">
@@ -104,7 +102,7 @@ export default function ContactPage() {
                 {field("reference", t("Request ID (optional)"), { maxLength: 30, placeholder: t("e.g. VR-12") })}
               </div>
               <div>
-                <label htmlFor="ct-message" className="mb-1.5 block text-sm font-medium text-gray-700">{t("Message")}</label>
+                <label htmlFor="ct-message" className="mb-1.5 block text-sm font-medium text-slate-700">{t("Message")}</label>
                 <textarea id="ct-message" name="message" rows={5} required maxLength={3000}
                   value={form.message} onChange={change} placeholder={t("Describe your question…")}
                   className={inputClass(fieldErrors.message)} />
@@ -114,7 +112,7 @@ export default function ContactPage() {
               <input name="website" value={form.website} onChange={change} tabIndex={-1}
                 autoComplete="off" aria-hidden="true" className="hidden" />
               <button type="submit" disabled={busy}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#1a3a6b] px-6 py-3 font-semibold text-white hover:bg-[#152f58] disabled:opacity-60">
+                className="inline-flex items-center gap-2 rounded-lg bg-primary px-6 py-3 font-semibold text-white hover:bg-primary-hover disabled:opacity-60">
                 {busy ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}{" "}{t("Send message")}</button>
             </form>
           )}

@@ -1,241 +1,117 @@
-import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import {
-  Scale, Menu, X, LogIn, LogOut, UserPlus, Home,
-  Info, Wrench, Phone, FileText, Search, UserCircle, LayoutDashboard, Users, BarChart3
-} from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, NavLink, useLocation } from "react-router-dom";
+import { Menu, X, ArrowRight } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { SITE } from "../constants/site";
+import { msg, useT } from "../i18n";
+import { homePathFor } from "../constants/roles";
 import LanguageSwitcher from "./LanguageSwitcher";
-import { useT, msg } from "../i18n";
+import Logo from "./ui/Logo";
+import ProfileMenu from "./ui/ProfileMenu";
 
-const NAV_LINKS = [
-  { label: msg("Home"),     to: "/",         icon: Home },
-  { label: msg("About"),    to: "/about",    icon: Info },
-  { label: msg("Services"), to: "/services", icon: Wrench },
-  { label: msg("Contact"),  to: "/contact",  icon: Phone },
+const LINKS = [
+  { label: msg("Home"), to: "/", end: true },
+  { label: msg("Services"), to: "/services" },
+  { label: msg("Verify Certificate"), to: "/verify-certificate" },
+  { label: msg("About"), to: "/about" },
+  { label: msg("Contact"), to: "/contact" },
 ];
 
+/** Public site header: one compact sticky bar (blurs once the page scrolls). */
 export default function Navbar() {
   const { t } = useT();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const { user } = useAuth();
   const location = useLocation();
-  const navigate = useNavigate();
-  const { user, logout } = useAuth();
-  const isApplicant = !user || user.role === "applicant";
-  const homeLink = !user ? null
-    : isApplicant
-      ? { label: t("Dashboard"), to: "/dashboard", icon: LayoutDashboard }
-      : { label: t("Officer Desk"), to: "/officer", icon: LayoutDashboard };
-  const staffLinks = [
-    ...(user && !isApplicant ? [{ label: t("Analytics"), to: "/analytics", icon: BarChart3 }] : []),
-    ...(user?.role === "admin" ? [{ label: t("Manage Users"), to: "/manage/users", icon: Users }] : []),
-  ];
-  const navLinks = homeLink
-    ? [NAV_LINKS[0], homeLink, ...staffLinks, ...NAV_LINKS.slice(1)]
-    : NAV_LINKS;
-  // Staff work from the Officer Desk; applicants track their own requests
-  const trackLink = isApplicant
-    ? { to: "/track", label: t("Track Status") }
-    : { to: "/officer", label: t("Officer Desk") };
+  const [scrolled, setScrolled] = useState(false);
+  const [openFor, setOpenFor] = useState(null);   // pathname the mobile menu was opened on
+  const menuOpen = openFor === location.pathname; // navigating closes it automatically
 
-  const handleLogout = async () => {
-    setMenuOpen(false);
-    await logout();
-    navigate("/");
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const workspace = user && {
+    to: homePathFor(user),
+    label: user.role === "applicant" ? t("Dashboard") : t("Officer Desk"),
   };
 
-  const isActive = (path) =>
-    path === "/" ? location.pathname === "/" : location.pathname.startsWith(path);
+  const linkClass = ({ isActive }) =>
+    `relative px-3 py-2 text-sm font-medium transition-colors after:absolute after:inset-x-3 after:-bottom-[1px] after:h-0.5 after:origin-left after:rounded-full after:bg-primary after:transition-transform after:duration-300 ${
+      isActive ? "text-ink after:scale-x-100" : "text-muted hover:text-ink after:scale-x-0"}`;
 
   return (
-    <header className="sticky top-0 z-50 shadow-lg">
+    <header className={`sticky top-0 z-40 transition-all duration-300 ${
+      scrolled || menuOpen ? "border-b border-line bg-white/85 shadow-xs backdrop-blur-md" : "border-b border-transparent bg-canvas/60"}`}>
+      <a href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-ink focus:px-3 focus:py-2 focus:text-sm focus:text-white">
+        {t("Skip to main content")}
+      </a>
 
-      {/* ── Top utility bar ───────────────────────────────────────────── */}
-      <div className="bg-[#1a3a6b] px-4 py-1.5 text-xs text-blue-200">
-        <div className="mx-auto flex max-w-7xl items-center justify-between">
-          <span>{SITE.authority}</span>
-          <div className="flex items-center gap-4">
-            <a href="#main-content" className="hover:text-white hover:underline">{t("Skip to main content")}</a>
-            <span aria-hidden="true">|</span>
-            <LanguageSwitcher />
-          </div>
+      <div className="container-app flex h-16 items-center gap-6">
+        <Logo />
+
+        <nav aria-label={t("Main navigation")} className="hidden items-center lg:flex">
+          {LINKS.map((l) => (
+            <NavLink key={l.to} to={l.to} end={l.end} className={linkClass}>{t(l.label)}</NavLink>
+          ))}
+        </nav>
+
+        <div className="ml-auto hidden items-center gap-3 lg:flex">
+          <LanguageSwitcher />
+          {user ? (
+            <>
+              <Link to={workspace.to} className="btn btn-secondary btn-sm">
+                {workspace.label} <ArrowRight size={14} />
+              </Link>
+              <ProfileMenu />
+            </>
+          ) : (
+            <>
+              <Link to="/login" className="btn btn-ghost btn-sm">{t("Sign In")}</Link>
+              <Link to="/register" className="btn btn-primary btn-sm">{t("Register")}</Link>
+            </>
+          )}
         </div>
-      </div>
 
-      {/* ── Brand bar ─────────────────────────────────────────────────── */}
-      <div className="bg-white px-4 py-3 border-b-4 border-[#f4a700]">
-        <div className="mx-auto flex max-w-7xl items-center justify-between">
-          {/* Logo + Name */}
-          <Link to="/" className="flex items-center gap-4">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full
-                            bg-[#1a3a6b] shadow-md">
-              <Scale size={32} className="text-[#f4a700]" />
-            </div>
-            <div>
-              <p className="text-xs font-medium text-gray-500 uppercase tracking-widest">
-                {SITE.authority}
-              </p>
-              <h1 className="text-lg font-bold leading-tight text-[#1a3a6b]">{t("MeasureSure")}</h1>
-              <p className="text-xs text-gray-500">{t("Online Verification System for Weighing & Measuring Instruments")}</p>
-            </div>
-          </Link>
-
-          {/* Auth buttons — desktop */}
-          <div className="hidden items-center gap-3 md:flex">
-            {isApplicant && (
-              <Link
-                to="/submit"
-                className="flex items-center gap-2 rounded border border-[#1a3a6b]
-                           px-4 py-2 text-sm font-medium text-[#1a3a6b]
-                           hover:bg-[#1a3a6b] hover:text-white transition-colors"
-              >
-                <FileText size={15} />{t("Apply Now")}</Link>
-            )}
-            <Link
-              to={trackLink.to}
-              className="flex items-center gap-2 rounded border border-gray-400
-                         px-4 py-2 text-sm font-medium text-gray-600
-                         hover:bg-gray-100 transition-colors"
-            >
-              <Search size={15} />
-              {t(trackLink.label)}
-            </Link>
-            {user ? (
-              <>
-                <Link to="/profile" title={t("My profile")}
-                  className="flex items-center gap-2 rounded border-l border-gray-200 pl-3 pr-2 py-1
-                             hover:bg-gray-50">
-                  <UserCircle size={28} className="text-[#1a3a6b]" />
-                  <div className="leading-tight">
-                    <p className="text-sm font-semibold text-[#1a3a6b]">
-                      {user.first_name || user.username}
-                    </p>
-                    <p className="text-xs text-gray-500">{t(user.role_display)}{" "}{t("· Profile")}</p>
-                  </div>
-                </Link>
-                <button
-                  onClick={handleLogout}
-                  className="flex items-center gap-2 rounded border border-red-300
-                             px-4 py-2 text-sm font-medium text-red-600
-                             hover:bg-red-50 transition-colors"
-                >
-                  <LogOut size={15} />{t("Sign Out")}</button>
-              </>
-            ) : (
-              <>
-                <Link
-                  to="/login"
-                  className="flex items-center gap-2 rounded bg-[#1a3a6b]
-                             px-4 py-2 text-sm font-medium text-white
-                             hover:bg-[#152f58] transition-colors"
-                >
-                  <LogIn size={15} />{t("Sign In")}</Link>
-                <Link
-                  to="/register"
-                  className="flex items-center gap-2 rounded bg-[#f4a700]
-                             px-4 py-2 text-sm font-bold text-[#1a3a6b]
-                             hover:bg-[#e09900] transition-colors"
-                >
-                  <UserPlus size={15} />{t("Register")}</Link>
-              </>
-            )}
-          </div>
-
-          {/* Mobile menu button */}
-          <button
-            className="rounded p-2 text-[#1a3a6b] hover:bg-gray-100 md:hidden"
-            onClick={() => setMenuOpen(!menuOpen)}
-          >
-            {menuOpen ? <X size={24} /> : <Menu size={24} />}
+        <div className="ml-auto flex items-center gap-2 lg:hidden">
+          <LanguageSwitcher />
+          <button type="button" onClick={() => setOpenFor(menuOpen ? null : location.pathname)}
+            aria-expanded={menuOpen} aria-controls="mobile-menu"
+            aria-label={menuOpen ? t("Close menu") : t("Open menu")}
+            className="rounded-lg p-2 text-ink hover:bg-slate-100">
+            {menuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
         </div>
       </div>
 
-      {/* ── Main navigation bar ───────────────────────────────────────── */}
-      <nav className="bg-[#1a3a6b] px-4">
-        <div className="mx-auto hidden max-w-7xl items-center md:flex">
-          {navLinks.map(({ label, to, icon: Icon }) => (
-            <Link
-              key={to}
-              to={to}
-              className={`flex items-center gap-1.5 border-b-4 px-5 py-3 text-sm
-                          font-medium transition-colors
-                          ${isActive(to)
-                            ? "border-[#f4a700] text-[#f4a700]"
-                            : "border-transparent text-blue-100 hover:border-blue-300 hover:text-white"
-                          }`}
-            >
-              <Icon size={15} />
-              {t(label)}
-            </Link>
-          ))}
-
-          {(SITE.helpline || SITE.hours) && (
-            <div className="ml-auto flex items-center gap-1 py-3 text-xs text-blue-300">
-              {SITE.helpline && <><span>{t("Helpline:")}</span><span className="font-semibold text-white">{SITE.helpline}</span></>}
-              {SITE.helpline && SITE.hours && <span className="mx-2">|</span>}
-              {SITE.hours && <span>{SITE.hours}</span>}
-            </div>
-          )}
-        </div>
-
-        {/* Mobile nav links */}
-        {menuOpen && (
-          <div className="border-t border-blue-700 py-2 md:hidden">
-            {navLinks.map(({ label, to, icon: Icon }) => (
-              <Link
-                key={to}
-                to={to}
-                onClick={() => setMenuOpen(false)}
-                className="flex items-center gap-2 px-4 py-3 text-sm text-blue-100
-                           hover:bg-blue-700 hover:text-white"
-              >
-                <Icon size={16} /> {t(label)}
-              </Link>
+      {menuOpen && (
+        <div id="mobile-menu" className="animate-fade-in border-t border-line bg-surface lg:hidden">
+          <nav aria-label={t("Main navigation")} className="container-app flex flex-col py-3">
+            {LINKS.map((l) => (
+              <NavLink key={l.to} to={l.to} end={l.end}
+                className={({ isActive }) => `rounded-lg px-3 py-2.5 text-[0.95rem] font-medium ${
+                  isActive ? "bg-primary-soft text-primary" : "text-ink hover:bg-canvas"}`}>
+                {t(l.label)}
+              </NavLink>
             ))}
-            <div className="mt-2 flex flex-col gap-2 border-t border-blue-700 px-4 pt-3 pb-2">
-              {user ? (
-                <>
-                  <p className="text-center text-sm text-blue-100">{t("Signed in as")}{" "}<span className="font-semibold text-white">
-                      {user.first_name || user.username}</span> ({t(user.role_display)})
-                  </p>
-                  <Link to="/profile" onClick={() => setMenuOpen(false)}
-                    className="flex items-center justify-center gap-2 rounded border border-white
-                               py-2 text-sm text-white">
-                    <UserCircle size={15} />{" "}{t("My Profile")}</Link>
-                  <button onClick={handleLogout}
-                    className="flex items-center justify-center gap-2 rounded
-                               bg-white py-2 text-sm font-medium text-red-600">
-                    <LogOut size={15}/>{" "}{t("Sign Out")}</button>
-                </>
-              ) : (
-                <>
-                  <Link to="/login"    onClick={() => setMenuOpen(false)}
-                    className="flex items-center justify-center gap-2 rounded
-                               bg-white py-2 text-sm font-medium text-[#1a3a6b]">
-                    <LogIn size={15}/>{" "}{t("Sign In")}</Link>
-                  <Link to="/register" onClick={() => setMenuOpen(false)}
-                    className="flex items-center justify-center gap-2 rounded
-                               bg-[#f4a700] py-2 text-sm font-bold text-[#1a3a6b]">
-                    <UserPlus size={15}/>{" "}{t("Register")}</Link>
-                </>
-              )}
-              {isApplicant && (
-                <Link to="/submit" onClick={() => setMenuOpen(false)}
-                  className="flex items-center justify-center gap-2 rounded
-                             border border-white py-2 text-sm text-white">
-                  <FileText size={15}/>{" "}{t("Apply Now")}</Link>
-              )}
-              <Link to={trackLink.to} onClick={() => setMenuOpen(false)}
-                className="flex items-center justify-center gap-2 rounded
-                           border border-white py-2 text-sm text-white">
-                <Search size={15}/> {t(trackLink.label)}
-              </Link>
-            </div>
+          </nav>
+          <div className="container-app flex flex-col gap-2 border-t border-line py-4">
+            {user ? (
+              <>
+                <Link to={workspace.to} className="btn btn-primary">{workspace.label}</Link>
+                <Link to="/profile" className="btn btn-secondary">{t("My Profile")}</Link>
+              </>
+            ) : (
+              <>
+                <Link to="/register" className="btn btn-primary">{t("Register")}</Link>
+                <Link to="/login" className="btn btn-secondary">{t("Sign In")}</Link>
+              </>
+            )}
           </div>
-        )}
-      </nav>
+        </div>
+      )}
     </header>
   );
 }

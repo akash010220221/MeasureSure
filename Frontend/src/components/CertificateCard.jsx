@@ -14,7 +14,7 @@ export function CertificateStatusBadge({ status, label }) {
   const Icon = STATUS_ICON[status] || ShieldAlert;
   return (
     <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5
-                      text-xs font-semibold uppercase ${CERT_STATUS_COLORS[status] || "bg-gray-100 text-gray-700"}`}>
+                      text-xs font-semibold uppercase ${CERT_STATUS_COLORS[status] || "bg-slate-100 text-slate-700"}`}>
       <Icon size={13} aria-hidden="true" /> {t(label || status)}
     </span>
   );
@@ -78,8 +78,8 @@ export function DownloadCertificateButton({ certificate, compact = false }) {
       <button onClick={download} disabled={busy}
         aria-label={t("Download certificate {number}", { number: certificate.certificate_number })}
         className={compact
-          ? "inline-flex items-center gap-1 text-xs font-medium text-[#1a3a6b] hover:underline disabled:opacity-50"
-          : "inline-flex items-center gap-2 rounded-lg bg-[#1a3a6b] px-4 py-2 text-sm font-semibold text-white hover:bg-[#152f58] disabled:opacity-60"}>
+          ? "inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline disabled:opacity-50"
+          : "inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-60"}>
         {busy ? <Loader2 size={compact ? 13 : 16} className="animate-spin" /> : <Download size={compact ? 13 : 16} />}
         {compact ? t("PDF") : t("Download Certificate (PDF)")}
       </button>
@@ -120,10 +120,10 @@ export default function CertificateCard({ certificate, canRevoke = false, onChan
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <Award size={28} className="text-[#f4a700]" aria-hidden="true" />
+        <Award size={28} className="text-accent" aria-hidden="true" />
         <div>
-          <p className="font-mono text-lg font-semibold text-gray-900">{certificate.certificate_number}</p>
-          <p className="text-sm text-gray-500">{t("Valid")}{" "}{fmt(certificate.valid_from)} – {fmt(certificate.valid_until)}
+          <p className="font-mono text-lg font-semibold text-slate-900">{certificate.certificate_number}</p>
+          <p className="text-sm text-slate-500">{t("Valid")}{" "}{fmt(certificate.valid_from)} – {fmt(certificate.valid_until)}
           </p>
         </div>
         <CertificateStatusBadge status={certificate.status} label={t(certificate.status_display)} />
@@ -134,7 +134,7 @@ export default function CertificateCard({ certificate, canRevoke = false, onChan
       <div className="flex flex-wrap items-center gap-4">
         <DownloadCertificateButton certificate={certificate} />
         <Link to={`/verify-certificate/${certificate.verification_code}`}
-          className="inline-flex items-center gap-1 text-sm font-medium text-[#1a3a6b] hover:underline">
+          className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
           <ExternalLink size={14} />{" "}{t("Public verification page")}</Link>
         {canRevoke && certificate.status !== "revoked" && !showRevoke && (
           <button onClick={() => setShowRevoke(true)}
@@ -165,7 +165,7 @@ export default function CertificateCard({ certificate, canRevoke = false, onChan
                          font-semibold text-white hover:bg-red-800 disabled:opacity-60">
               {busy && <Loader2 size={15} className="animate-spin" />}{" "}{t("Revoke certificate")}</button>
             <button type="button" onClick={() => setShowRevoke(false)}
-              className="rounded-lg px-4 py-2 text-sm text-gray-700 hover:bg-red-100">{t("Cancel")}</button>
+              className="rounded-lg px-4 py-2 text-sm text-slate-700 hover:bg-red-100">{t("Cancel")}</button>
           </div>
         </form>
       )}

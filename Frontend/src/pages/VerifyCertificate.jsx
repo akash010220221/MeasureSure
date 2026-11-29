@@ -19,7 +19,7 @@ const RESULT = {
     text: "This certificate was genuine but its validity period has ended. The instrument is due for re-verification.",
   },
   superseded: {
-    Icon: ShieldAlert, cls: "border-gray-300 bg-gray-50 text-gray-900", iconCls: "text-gray-500",
+    Icon: ShieldAlert, cls: "border-line bg-slate-50 text-slate-900", iconCls: "text-gray-500",
     title: msg("Superseded certificate"),
     text: "A newer certificate has been issued for this instrument. Ask the owner for the latest one.",
   },
@@ -38,8 +38,8 @@ function Row({ label, children }) {
   const { t } = useT();
   return (
     <>
-      <dt className="font-medium text-gray-500">{t(label)}</dt>
-      <dd className="text-gray-900">{children || "—"}</dd>
+      <dt className="font-medium text-slate-500">{t(label)}</dt>
+      <dd className="text-slate-900">{children || "—"}</dd>
     </>
   );
 }
@@ -57,7 +57,7 @@ function Result({ cert }) {
 
   return (
     <div className="space-y-6">
-      <div role="status" className={`flex items-start gap-4 rounded-2xl border-2 p-5 ${r.cls}`}>
+      <div role="status" className={`flex items-start gap-4 rounded-xl border-2 p-5 ${r.cls}`}>
         <r.Icon size={40} className={`shrink-0 ${r.iconCls}`} aria-hidden="true" />
         <div>
           <p className="text-xl font-bold">{t(r.title)}</p>
@@ -68,8 +68,8 @@ function Result({ cert }) {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow">
-        <p className="mb-4 font-mono text-lg font-semibold text-[#1a3a6b]">{cert.certificate_number}</p>
+      <div className="rounded-xl border border-line bg-white p-6 shadow-card">
+        <p className="mb-4 font-mono text-lg font-semibold text-ink">{cert.certificate_number}</p>
         <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-[10rem_1fr]">
           <Row label={t("Valid from")}>{fmtDate(cert.valid_from)}</Row>
           <Row label={t("Valid until")}>{fmtDate(cert.valid_until)}</Row>
@@ -93,7 +93,7 @@ function Result({ cert }) {
             <Row label={t("Seal / stamp no.")}><span className="font-mono">{cert.inspection.seal_number}</span></Row>
           )}
         </dl>
-        <p className="mt-4 text-xs text-gray-500">{t("Check that the serial number and seal number above match the plate and the seal on the physical instrument.")}</p>
+        <p className="mt-4 text-xs text-slate-500">{t("Check that the serial number and seal number above match the plate and the seal on the physical instrument.")}</p>
       </div>
     </div>
   );
@@ -145,28 +145,26 @@ export default function VerifyCertificate() {
   };
 
   const loadingCode = code && byCode.code !== code;
-  const inputCls =
-    "w-full rounded-lg border border-gray-300 px-4 py-2.5 text-gray-800 placeholder:text-gray-400 " +
-    "focus:border-[#1a3a6b] focus:outline-none focus:ring-2 focus:ring-[#1a3a6b]/20";
+  const inputCls = "field-input";
 
   return (
-    <div className="bg-gray-50 px-4 py-10">
+    <div className="bg-canvas px-4 py-10">
       <div className="mx-auto max-w-3xl space-y-8">
         <div>
-          <h2 className="flex items-center gap-2 text-2xl font-bold text-[#1a3a6b]">
+          <h2 className="flex items-center gap-2 page-title">
             <ShieldCheck size={26} />{" "}{t("Verify a Certificate")}</h2>
-          <p className="text-sm text-gray-500">{t("Check whether a verification certificate is genuine and still valid. Scan the QR code on the certificate, or enter its number together with the instrument's serial number.")}</p>
+          <p className="text-sm text-slate-500">{t("Check whether a verification certificate is genuine and still valid. Scan the QR code on the certificate, or enter its number together with the instrument's serial number.")}</p>
         </div>
 
         {/* Result from QR link */}
         {code && (
           loadingCode ? (
-            <p className="flex items-center gap-2 text-gray-500">
+            <p className="flex items-center gap-2 text-slate-500">
               <Loader2 size={18} className="animate-spin" />{" "}{t("Checking certificate…")}</p>
           ) : byCode.cert ? (
             <Result cert={byCode.cert} />
           ) : (
-            <div role="alert" className="flex items-start gap-3 rounded-2xl border-2 border-red-300 bg-red-50 p-5 text-red-900">
+            <div role="alert" className="flex items-start gap-3 rounded-xl border-2 border-red-300 bg-red-50 p-5 text-red-900">
               <SearchX size={32} className="shrink-0 text-red-600" />
               <div>
                 <p className="font-bold">{t("Certificate not found")}</p>
@@ -177,43 +175,43 @@ export default function VerifyCertificate() {
         )}
 
         {/* Manual lookup */}
-        <form onSubmit={lookup} className="space-y-4 rounded-2xl border border-gray-100 bg-white p-6 shadow">
-          <h3 className="flex items-center gap-2 font-semibold text-gray-800">
+        <form onSubmit={lookup} className="space-y-4 rounded-xl border border-line bg-white p-6 shadow-card">
+          <h3 className="flex items-center gap-2 font-semibold text-slate-800">
             <Search size={18} /> {code ? t("Check another certificate") : t("Look up by certificate number")}
           </h3>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="v-number" className="mb-1.5 block text-sm font-medium text-gray-700">{t("Certificate number")}</label>
+              <label htmlFor="v-number" className="mb-1.5 block text-sm font-medium text-slate-700">{t("Certificate number")}</label>
               <input id="v-number" required placeholder={t("e.g. MS-2026-000012")} value={form.number}
                 onChange={(e) => setForm({ ...form, number: e.target.value })} className={inputCls} />
             </div>
             <div>
-              <label htmlFor="v-serial" className="mb-1.5 block text-sm font-medium text-gray-700">{t("Instrument serial number")}</label>
+              <label htmlFor="v-serial" className="mb-1.5 block text-sm font-medium text-slate-700">{t("Instrument serial number")}</label>
               <input id="v-serial" required placeholder={t("As printed on the certificate")} value={form.serial}
                 onChange={(e) => setForm({ ...form, serial: e.target.value })} className={inputCls} />
             </div>
           </div>
           <button type="submit" disabled={manual.busy}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#1a3a6b] px-6 py-2.5 text-sm
-                       font-semibold text-white hover:bg-[#152f58] disabled:opacity-60">
+            className="inline-flex items-center gap-2 rounded-lg bg-primary px-6 py-2.5 text-sm
+                       font-semibold text-white hover:bg-primary-hover disabled:opacity-60">
             {manual.busy ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}{" "}{t("Verify")}</button>
           {code && (
             <button type="button" onClick={() => navigate("/verify-certificate")}
-              className="ml-3 text-sm text-gray-500 hover:underline">{t("Clear QR result")}</button>
+              className="ml-3 text-sm text-slate-500 hover:underline">{t("Clear QR result")}</button>
           )}
-          <p className="flex items-center gap-1 text-xs text-gray-400">
+          <p className="flex items-center gap-1 text-xs text-slate-400">
             <QrCode size={13} />{" "}{t("The QR code on every certificate opens this page automatically.")}</p>
         </form>
 
         {manual.error && (
-          <div role="alert" className="flex items-start gap-3 rounded-2xl border-2 border-red-300 bg-red-50 p-5 text-red-900">
+          <div role="alert" className="flex items-start gap-3 rounded-xl border-2 border-red-300 bg-red-50 p-5 text-red-900">
             <SearchX size={28} className="shrink-0 text-red-600" />
             <p className="text-sm">{manual.error}</p>
           </div>
         )}
         {manual.cert && <Result cert={manual.cert} />}
 
-        <p className="text-center text-xs text-gray-400">{t("Are you the instrument owner?")}{" "}<Link to="/login" className="text-[#1a3a6b] hover:underline">{t("Sign in")}</Link>{" "}{t("to download your certificates.")}</p>
+        <p className="text-center text-xs text-slate-400">{t("Are you the instrument owner?")}{" "}<Link to="/login" className="text-primary hover:underline">{t("Sign in")}</Link>{" "}{t("to download your certificates.")}</p>
       </div>
     </div>
   );

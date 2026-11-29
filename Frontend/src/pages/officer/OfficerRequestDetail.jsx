@@ -13,17 +13,16 @@ import DocumentsPanel from "../../components/DocumentsPanel";
 import FeePanel from "../../components/FeePanel";
 import { useAuth } from "../../context/AuthContext";
 import { formatCapacity } from "../../constants/instrument";
+import Loading, { SkeletonRows, SkeletonText } from "../../components/ui/Skeleton";
 
 const ACTIONS = {
-  under_review:         { label: "Start Review",        icon: Search,        cls: "bg-[#1a3a6b] hover:bg-[#152f58] text-white" },
+  under_review:         { label: "Start Review",        icon: Search,        cls: "bg-primary hover:bg-primary-hover text-white" },
   inspection_scheduled: { label: "Schedule Inspection", icon: CalendarClock, cls: "bg-purple-700 hover:bg-purple-800 text-white" },
   approved:             { label: "Approve",             icon: CheckCircle2,  cls: "bg-green-700 hover:bg-green-800 text-white" },
   rejected:             { label: "Reject",              icon: XCircle,       cls: "bg-white border border-red-300 text-red-700 hover:bg-red-50" },
 };
 
-const inputCls =
-  "w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-800 " +
-  "focus:border-[#1a3a6b] focus:outline-none focus:ring-2 focus:ring-[#1a3a6b]/20";
+const inputCls = "field-input";
 
 // <input type="datetime-local"> wants local time without seconds/zone
 function toLocalInput(date) {
@@ -69,17 +68,17 @@ function VerificationTypeControl({ vr, onDone }) {
 
   return (
     <div className="flex flex-wrap items-center gap-3 border-t pt-4 text-sm">
-      <label htmlFor="vtype" className="font-medium text-gray-700">Verification type:</label>
+      <label htmlFor="vtype" className="font-medium text-slate-700">Verification type:</label>
       {editable ? (
         <select id="vtype" value={vr.verification_type} onChange={change} disabled={busy}
-          className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm focus:border-[#1a3a6b] focus:outline-none">
+          className="rounded-lg border border-line bg-white px-3 py-1.5 text-sm focus:border-primary focus:outline-none">
           {VERIFICATION_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
         </select>
       ) : (
-        <span id="vtype" className="font-semibold text-gray-900">{vr.verification_type_display}</span>
+        <span id="vtype" className="font-semibold text-slate-900">{vr.verification_type_display}</span>
       )}
-      {busy && <Loader2 size={15} className="animate-spin text-gray-400" />}
-      {editable && <span className="text-xs text-gray-500">Can be changed until the first reading is recorded.</span>}
+      {busy && <Loader2 size={15} className="animate-spin text-slate-400" />}
+      {editable && <span className="text-xs text-slate-500">Can be changed until the first reading is recorded.</span>}
       {error && <span role="alert" className="text-xs text-red-600">{error}</span>}
     </div>
   );
@@ -87,8 +86,8 @@ function VerificationTypeControl({ vr, onDone }) {
 
 function Card({ title, children }) {
   return (
-    <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow">
-      <h3 className="mb-4 text-lg font-semibold text-gray-800">{title}</h3>
+    <section className="rounded-xl border border-line bg-white p-6 shadow-card">
+      <h3 className="mb-4 text-lg font-semibold text-slate-800">{title}</h3>
       {children}
     </section>
   );
@@ -97,8 +96,8 @@ function Card({ title, children }) {
 function Detail({ label, children }) {
   return (
     <>
-      <dt className="font-medium text-gray-500">{label}</dt>
-      <dd className="text-gray-800">{children || "—"}</dd>
+      <dt className="font-medium text-slate-500">{label}</dt>
+      <dd className="text-slate-800">{children || "—"}</dd>
     </>
   );
 }
@@ -154,7 +153,7 @@ function ActionPanel({ vr, onDone }) {
   if (vr.allowed_transitions.length === 0) {
     const closed = vr.status === "approved" || vr.status === "rejected";
     return (
-      <p className="flex items-center gap-2 text-sm text-gray-500">
+      <p className="flex items-center gap-2 text-sm text-slate-500">
         <Lock size={16} aria-hidden="true" />
         {closed
           ? "This request is closed. No further actions are possible."
@@ -176,7 +175,7 @@ function ActionPanel({ vr, onDone }) {
                 : disabled ? "Complete the inspection with a PASS result first" : undefined}
               className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold
                           disabled:cursor-not-allowed disabled:opacity-40 ${cls}
-                          ${action === to ? "ring-2 ring-offset-2 ring-[#f4a700]" : ""}`}>
+                          ${action === to ? "ring-2 ring-offset-2 ring-primary" : ""}`}>
               <Icon size={16} aria-hidden="true" /> {label}
             </button>
           );
@@ -189,19 +188,19 @@ function ActionPanel({ vr, onDone }) {
         </p>
       )}
       {vr.allowed_transitions.includes("approved") && approvalBlocked && (
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-slate-500">
           Approve unlocks once the inspection is completed with a PASS result.
         </p>
       )}
 
       {action && (
-        <form onSubmit={submit} className="space-y-3 rounded-xl bg-gray-50 p-4">
-          <p className="text-sm font-semibold text-gray-800">{ACTIONS[action].label}</p>
+        <form onSubmit={submit} className="space-y-3 rounded-xl bg-slate-50 p-4">
+          <p className="text-sm font-semibold text-slate-800">{ACTIONS[action].label}</p>
 
           {action === "inspection_scheduled" && (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label htmlFor="sched-at" className="mb-1 block text-xs font-medium text-gray-600">
+                <label htmlFor="sched-at" className="mb-1 block text-xs font-medium text-slate-600">
                   Date &amp; time <span className="text-red-500">*</span>
                 </label>
                 <input id="sched-at" type="datetime-local" required value={scheduledAt}
@@ -209,7 +208,7 @@ function ActionPanel({ vr, onDone }) {
                 {fieldErrors.scheduled_at && <p className="mt-1 text-xs text-red-600">{fieldErrors.scheduled_at}</p>}
               </div>
               <div>
-                <label htmlFor="sched-loc" className="mb-1 block text-xs font-medium text-gray-600">Location</label>
+                <label htmlFor="sched-loc" className="mb-1 block text-xs font-medium text-slate-600">Location</label>
                 <input id="sched-loc" value={location} onChange={(e) => setLocation(e.target.value)}
                   placeholder="Inspection address" className={inputCls} />
               </div>
@@ -217,7 +216,7 @@ function ActionPanel({ vr, onDone }) {
           )}
 
           <div>
-            <label htmlFor="remarks" className="mb-1 block text-xs font-medium text-gray-600">
+            <label htmlFor="remarks" className="mb-1 block text-xs font-medium text-slate-600">
               Remarks for the applicant {action === "rejected" && <span className="text-red-500">*</span>}
             </label>
             <textarea id="remarks" rows={3} value={remarks} required={action === "rejected"}
@@ -235,12 +234,12 @@ function ActionPanel({ vr, onDone }) {
 
           <div className="flex gap-2">
             <button type="submit" disabled={busy}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#1a3a6b] px-5 py-2 text-sm
-                         font-semibold text-white hover:bg-[#152f58] disabled:opacity-60">
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2 text-sm
+                         font-semibold text-white hover:bg-primary-hover disabled:opacity-60">
               {busy && <Loader2 size={15} className="animate-spin" />} Confirm
             </button>
             <button type="button" onClick={() => setAction(null)}
-              className="rounded-lg px-4 py-2 text-sm text-gray-600 hover:bg-gray-200">
+              className="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-200">
               Cancel
             </button>
           </div>
@@ -275,15 +274,13 @@ export default function OfficerRequestDetail() {
 
   if (state.id !== id) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center gap-2 text-gray-500">
-        <Loader2 size={20} className="animate-spin" /> Loading request…
-      </div>
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6"><Loading label="Loading request…"><div className="space-y-6"><SkeletonText className="h-8 w-48" /><div className="grid gap-6 lg:grid-cols-3"><div className="card space-y-4 p-6 lg:col-span-2"><SkeletonRows rows={6} cols={3} /></div><div className="card p-6"><SkeletonRows rows={4} cols={2} /></div></div></div></Loading></div>
     );
   }
 
   const { vr, error } = state;
   const back = (
-    <Link to="/officer" className="inline-flex items-center gap-1 text-sm text-[#1a3a6b] hover:underline">
+    <Link to="/officer" className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
       <ArrowLeft size={16} /> Back to Officer Desk
     </Link>
   );
@@ -302,14 +299,14 @@ export default function OfficerRequestDetail() {
   const update = (data) => setState({ id, vr: data, error: "" });
 
   return (
-    <div className="bg-gray-50 px-4 py-10">
+    <div className="bg-canvas px-4 py-10">
       <div className="mx-auto max-w-5xl space-y-6">
         {back}
 
         <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-2xl font-bold text-[#1a3a6b]">{vr.reference}</h2>
+          <h2 className="page-title">{vr.reference}</h2>
           <StatusBadge status={vr.status} />
-          <span className="text-sm text-gray-500">
+          <span className="text-sm text-slate-500">
             Assigned to: {vr.assigned_officer_name || "Unassigned"}
           </span>
         </div>

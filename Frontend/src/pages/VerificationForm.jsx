@@ -19,15 +19,11 @@ const EMPTY = {
 };
 
 const inputClass = (hasError) =>
-  "w-full rounded-lg border bg-white px-4 py-2.5 text-gray-800 placeholder:text-gray-400 " +
-  "focus:outline-none focus:ring-2 " +
-  (hasError
-    ? "border-red-400 focus:border-red-500 focus:ring-red-500/20"
-    : "border-gray-300 focus:border-[#1a3a6b] focus:ring-[#1a3a6b]/20");
+  hasError ? "field-input border-red-400 focus:border-danger focus:ring-red-500/10" : "field-input";
 
 function Label({ name, children, required }) {
   return (
-    <label htmlFor={name} className="mb-1.5 block text-sm font-medium text-gray-700">
+    <label htmlFor={name} className="mb-1.5 block text-sm font-medium text-slate-700">
       {children} {required && <span className="text-red-500">*</span>}
     </label>
   );
@@ -129,39 +125,39 @@ export default function VerificationForm() {
     textField(name, label, { type: "number", step: "any", min: "0", placeholder, inputMode: "decimal" });
 
   return (
-    <div className="bg-gray-50 px-4 py-10">
+    <div className="bg-canvas px-4 py-10">
       <div className="mx-auto max-w-3xl">
-        <h2 className="mb-1 text-2xl font-bold text-[#1a3a6b]">{t("Apply for Verification")}</h2>
-        <p className="mb-8 text-sm text-gray-500">{t("Submit your weighing or measuring instrument for verification. If the instrument is already registered to your account, enter the same serial number to request re-verification.")}</p>
+        <h2 className="mb-1 page-title">{t("Apply for Verification")}</h2>
+        <p className="mb-8 text-sm text-slate-500">{t("Submit your weighing or measuring instrument for verification. If the instrument is already registered to your account, enter the same serial number to request re-verification.")}</p>
 
         {/* ── Success result ── */}
         {result && (
-          <div className="rounded-2xl border border-green-200 bg-white p-6 shadow">
+          <div className="rounded-xl border border-green-200 bg-white p-6 shadow-card">
             <div className="mb-4 flex items-center gap-2 text-green-700">
               <CheckCircle size={24} />
               <h3 className="text-lg font-semibold">{t("Request Submitted!")}</h3>
             </div>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-              <dt className="font-medium text-gray-500">{t("Request ID")}</dt>
-              <dd className="text-gray-800">{result.reference}</dd>
-              <dt className="font-medium text-gray-500">{t("Instrument")}</dt>
-              <dd className="text-gray-800">
+              <dt className="font-medium text-slate-500">{t("Request ID")}</dt>
+              <dd className="text-slate-800">{result.reference}</dd>
+              <dt className="font-medium text-slate-500">{t("Instrument")}</dt>
+              <dd className="text-slate-800">
                 {result.instrument_detail?.name} ({t(result.instrument_detail?.category_display)})
               </dd>
-              <dt className="font-medium text-gray-500">{t("Serial Number")}</dt>
-              <dd className="text-gray-800">{result.instrument_detail?.serial_number}</dd>
-              <dt className="font-medium text-gray-500">{t("Status")}</dt>
+              <dt className="font-medium text-slate-500">{t("Serial Number")}</dt>
+              <dd className="text-slate-800">{result.instrument_detail?.serial_number}</dd>
+              <dt className="font-medium text-slate-500">{t("Status")}</dt>
               <dd>
                 <span className={`inline-block rounded-full px-3 py-0.5 text-xs font-semibold ${STATUS_COLORS[result.status] || ""}`}>
                   {t(STATUS_LABELS[result.status] || result.status)}
                 </span>
               </dd>
-              <dt className="font-medium text-gray-500">{t("Submitted")}</dt>
-              <dd className="text-gray-800">{new Date(result.created_at).toLocaleString()}</dd>
+              <dt className="font-medium text-slate-500">{t("Submitted")}</dt>
+              <dd className="text-slate-800">{new Date(result.created_at).toLocaleString()}</dd>
               {result.fee_status !== "not_required" && (
                 <>
-                  <dt className="font-medium text-gray-500">{t("Verification fee")}</dt>
-                  <dd className="text-gray-800">{t("Rs.")}{" "}{result.fee_amount} — {t(result.fee_status_display)}
+                  <dt className="font-medium text-slate-500">{t("Verification fee")}</dt>
+                  <dd className="text-slate-800">{t("Rs.")}{" "}{result.fee_amount} — {t(result.fee_status_display)}
                   </dd>
                 </>
               )}
@@ -181,11 +177,11 @@ export default function VerificationForm() {
             <div className="mt-6 flex flex-wrap gap-3">
               <button
                 onClick={() => { setResult(null); setForm(EMPTY); setFiles(NO_FILES); setUploadErrors([]); }}
-                className="rounded-lg bg-[#1a3a6b] px-5 py-2 text-sm font-medium text-white
-                           hover:bg-[#152f58]">{t("Submit Another")}</button>
+                className="rounded-lg bg-primary px-5 py-2 text-sm font-medium text-white
+                           hover:bg-primary-hover">{t("Submit Another")}</button>
               <Link to={`/track?id=${result.id}`}
-                className="rounded-lg border border-[#1a3a6b] px-5 py-2 text-sm font-medium
-                           text-[#1a3a6b] hover:bg-[#1a3a6b]/5">{t("Open Request (pay fee / add documents)")}</Link>
+                className="rounded-lg border border-line px-5 py-2 text-sm font-medium
+                           text-ink hover:bg-canvas">{t("Open Request (pay fee / add documents)")}</Link>
             </div>
           </div>
         )}
@@ -193,7 +189,7 @@ export default function VerificationForm() {
         {/* ── Form ── */}
         {!result && (
           <form onSubmit={handleSubmit}
-            className="space-y-8 rounded-2xl border border-gray-100 bg-white p-6 shadow-lg sm:p-8">
+            className="space-y-8 rounded-xl border border-line bg-white p-6 shadow-card sm:p-8">
             {error && (
               <div role="alert"
                 className="flex items-start gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-700">
@@ -203,19 +199,19 @@ export default function VerificationForm() {
             )}
 
             {/* Applicant (from account) */}
-            <div className="flex items-center gap-3 rounded-lg bg-[#1a3a6b]/5 p-4">
-              <UserCircle size={32} className="text-[#1a3a6b]" />
+            <div className="flex items-center gap-3 rounded-lg bg-primary/5 p-4">
+              <UserCircle size={32} className="text-ink" />
               <div className="text-sm">
-                <p className="font-semibold text-gray-800">
+                <p className="font-semibold text-slate-800">
                   {[user.first_name, user.last_name].filter(Boolean).join(" ") || user.username}
                 </p>
-                <p className="text-gray-500">{user.email}</p>
+                <p className="text-slate-500">{user.email}</p>
               </div>
-              <span className="ml-auto text-xs text-gray-400">{t("Applicant")}</span>
+              <span className="ml-auto text-xs text-slate-400">{t("Applicant")}</span>
             </div>
 
             <fieldset className="space-y-4">
-              <legend className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-400">{t("Instrument Identity")}</legend>
+              <legend className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-400">{t("Instrument Identity")}</legend>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {textField("name", t("Instrument Name"),
                   { required: true, placeholder: t("e.g. Electronic Platform Scale") })}
@@ -229,7 +225,7 @@ export default function VerificationForm() {
             </fieldset>
 
             <fieldset className="space-y-4">
-              <legend className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-400">{t("Metrological Characteristics")}</legend>
+              <legend className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-400">{t("Metrological Characteristics")}</legend>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {hasAccuracyClass(form.category) &&
                   selectField("accuracy_class", t("Accuracy Class"), ACCURACY_CLASSES,
@@ -239,19 +235,19 @@ export default function VerificationForm() {
                 {numberField("min_capacity", t("Min Capacity (Min)"), "e.g. 0.4")}
                 {numberField("scale_interval", t("Verification Scale Interval (e)"), "e.g. 0.02")}
               </div>
-              <p className="text-xs text-gray-400">{t("Find these on the instrument's data plate. Max, Min and e use the selected unit.")}</p>
+              <p className="text-xs text-slate-400">{t("Find these on the instrument's data plate. Max, Min and e use the selected unit.")}</p>
             </fieldset>
 
             <fieldset className="space-y-4">
-              <legend className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-400">{t("Documents (optional)")}</legend>
-              <p className="text-xs text-gray-500">{t("PDF, JPG or PNG, up to")}{" "}{MAX_DOC_MB}{" "}{t("MB each. You can also add them later.")}</p>
+              <legend className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-400">{t("Documents (optional)")}</legend>
+              <p className="text-xs text-slate-500">{t("PDF, JPG or PNG, up to")}{" "}{MAX_DOC_MB}{" "}{t("MB each. You can also add them later.")}</p>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 {FORM_DOCS.map(({ value, label }) => (
                   <div key={value}>
-                    <label htmlFor={`doc-${value}`} className="mb-1.5 block text-sm font-medium text-gray-700">{t(label)}</label>
+                    <label htmlFor={`doc-${value}`} className="mb-1.5 block text-sm font-medium text-slate-700">{t(label)}</label>
                     <input id={`doc-${value}`} type="file" accept=".pdf,.jpg,.jpeg,.png"
                       onChange={(e) => setFiles({ ...files, [value]: e.target.files?.[0] || null })}
-                      className="block w-full text-xs text-gray-700 file:mr-2 file:rounded-lg file:border-0 file:bg-[#1a3a6b]/10 file:px-3 file:py-2 file:text-xs file:font-medium file:text-[#1a3a6b]" />
+                      className="block w-full text-xs text-slate-700 file:mr-2 file:rounded-lg file:border-0 file:bg-primary/10 file:px-3 file:py-2 file:text-xs file:font-medium file:text-ink" />
                   </div>
                 ))}
               </div>
@@ -259,8 +255,8 @@ export default function VerificationForm() {
 
             <button type="submit" disabled={loading}
               className="flex w-full items-center justify-center gap-2 rounded-lg
-                         bg-[#f4a700] px-6 py-3 font-bold text-[#1a3a6b]
-                         hover:bg-[#e09900] disabled:opacity-60">
+                         bg-primary px-6 py-3 font-semibold text-white
+                         hover:bg-primary-hover disabled:opacity-60">
               {loading && <Loader2 size={18} className="animate-spin" />}
               {loading ? t("Submitting…") : t("Submit Verification Request")}
             </button>

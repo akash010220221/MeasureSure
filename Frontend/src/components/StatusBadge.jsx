@@ -5,7 +5,7 @@ import { useT } from "../i18n";
 export default function StatusBadge({ status }) {
   const { t } = useT();
   return (
-    <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase ${STATUS_COLORS[status] || "bg-gray-100 text-gray-700"}`}>
+    <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase ${STATUS_COLORS[status] || "bg-slate-100 text-slate-700"}`}>
       {STATUS_LABELS[status] ? t(STATUS_LABELS[status]) : formatStatus(status)}
     </span>
   );

@@ -14,15 +14,15 @@ export default function StatusTimeline({ history = [], assignments = [] }) {
   ].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
 
   if (!events.length) {
-    return <p className="text-sm text-gray-400">{t("No history recorded.")}</p>;
+    return <p className="text-sm text-slate-400">{t("No history recorded.")}</p>;
   }
 
   return (
-    <ol className="relative space-y-5 border-l-2 border-gray-200 pl-6">
+    <ol className="relative space-y-5 border-l-2 border-line pl-6">
       {events.map((ev) => (
         <li key={`${ev.kind}-${ev.id}`} className="relative">
           <span className={`absolute -left-[31px] top-1 h-3.5 w-3.5 rounded-full border-2 border-white
-                           ring-2 ring-gray-200 ${ev.kind === "status" ? "bg-[#1a3a6b]" : "bg-[#f4a700]"}`}
+                           ring-2 ring-slate-200 ${ev.kind === "status" ? "bg-primary" : "bg-accent"}`}
                 aria-hidden="true" />
           {ev.kind === "status" ? <StatusEvent ev={ev} /> : <AssignmentEvent ev={ev} />}
         </li>
@@ -32,14 +32,14 @@ export default function StatusTimeline({ history = [], assignments = [] }) {
 }
 
 function When({ at }) {
-  return <span className="text-xs text-gray-500">{new Date(at).toLocaleString()}</span>;
+  return <span className="text-xs text-slate-500">{new Date(at).toLocaleString()}</span>;
 }
 
 function By({ name, role }) {
   return (
     <>
-      <span className="font-medium text-gray-800">{name}</span>
-      {role !== "applicant" && <span className="text-gray-400"> ({role})</span>}
+      <span className="font-medium text-slate-800">{name}</span>
+      {role !== "applicant" && <span className="text-slate-400"> ({role})</span>}
     </>
   );
 }
@@ -52,10 +52,10 @@ function StatusEvent({ ev }) {
         <StatusBadge status={ev.to_status} />
         <When at={ev.created_at} />
       </div>
-      <p className="mt-1 text-sm text-gray-600">{t("by")}{" "}<By name={ev.changed_by_name} role={ev.changed_by_role} />
+      <p className="mt-1 text-sm text-slate-600">{t("by")}{" "}<By name={ev.changed_by_name} role={ev.changed_by_role} />
       </p>
       {ev.remarks && (
-        <p className="mt-1 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700">{ev.remarks}</p>
+        <p className="mt-1 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">{ev.remarks}</p>
       )}
     </>
   );
@@ -78,9 +78,9 @@ function AssignmentEvent({ ev }) {
           <UserCheck size={13} aria-hidden="true" />{" "}{t("ASSIGNMENT")}</span>
         <When at={ev.created_at} />
       </div>
-      <p className="mt-1 text-sm text-gray-700">{text}</p>
+      <p className="mt-1 text-sm text-slate-700">{text}</p>
       {!selfClaim && (
-        <p className="text-sm text-gray-600">{t("by")}{" "}<By name={ev.changed_by_name} role={ev.changed_by_role} />
+        <p className="text-sm text-slate-600">{t("by")}{" "}<By name={ev.changed_by_name} role={ev.changed_by_role} />
         </p>
       )}
     </>

@@ -8,6 +8,7 @@ import {
   Table as TableIcon, Users, CalendarClock,
 } from "lucide-react";
 import api, { downloadFile, parseApiError } from "../../api";
+import Loading, { SkeletonRows, SkeletonTiles } from "../../components/ui/Skeleton";
 
 // Chart tokens (light surface). Categorical order validated for colour-blind separation;
 // orange/aqua sit below 3:1 contrast, so every chart also has a table view.
@@ -24,27 +25,27 @@ const PERIODS = [3, 6, 12, 24];
 
 function Tile({ icon: Icon, label, value, hint }) {
   return (
-    <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow">
-      <div className="flex items-center gap-2 text-sm text-gray-500">
+    <div className="rounded-xl border border-line bg-white p-5 shadow-card">
+      <div className="flex items-center gap-2 text-sm text-slate-500">
         <Icon size={16} aria-hidden="true" /> {label}
       </div>
-      <p className="mt-2 text-2xl font-bold text-gray-900">{value}</p>
-      {hint && <p className="mt-1 text-xs text-gray-500">{hint}</p>}
+      <p className="mt-2 text-2xl font-bold text-slate-900">{value}</p>
+      {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
     </div>
   );
 }
 
 function Panel({ title, subtitle, children, table, showTable, onToggle }) {
   return (
-    <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow">
+    <section className="rounded-xl border border-line bg-white p-6 shadow-card">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-lg font-semibold text-gray-800">{title}</h3>
-          {subtitle && <p className="text-xs text-gray-500">{subtitle}</p>}
+          <h3 className="text-lg font-semibold text-slate-800">{title}</h3>
+          {subtitle && <p className="text-xs text-slate-500">{subtitle}</p>}
         </div>
         {table && (
           <button onClick={onToggle}
-            className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1 text-xs text-gray-600 hover:bg-gray-50">
+            className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-50">
             <TableIcon size={13} /> {showTable ? "Show chart" : "Show table"}
           </button>
         )}
@@ -59,7 +60,7 @@ function DataTable({ columns, rows }) {
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead>
-          <tr className="border-b text-xs uppercase text-gray-400">
+          <tr className="border-b text-xs uppercase text-slate-400">
             {columns.map((c) => <th key={c.key} className={`pb-2 pr-4 ${c.num ? "text-right" : ""}`}>{c.label}</th>)}
           </tr>
         </thead>
@@ -115,26 +116,26 @@ function ExportBox() {
     }
   };
 
-  const input = "rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-[#1a3a6b] focus:outline-none";
+  const input = "field-input w-auto";
   return (
-    <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow">
-      <h3 className="text-lg font-semibold text-gray-800">Export reports</h3>
-      <p className="mb-4 text-xs text-gray-500">
+    <section className="rounded-xl border border-line bg-white p-6 shadow-card">
+      <h3 className="text-lg font-semibold text-slate-800">Export reports</h3>
+      <p className="mb-4 text-xs text-slate-500">
         CSV files open directly in Excel. Leave the dates empty to export everything.
       </p>
       <div className="flex flex-wrap items-end gap-3">
         <div>
-          <label htmlFor="ex-from" className="mb-1 block text-xs font-medium text-gray-600">From</label>
+          <label htmlFor="ex-from" className="mb-1 block text-xs font-medium text-slate-600">From</label>
           <input id="ex-from" type="date" value={range.from} className={input}
             onChange={(e) => setRange({ ...range, from: e.target.value })} />
         </div>
         <div>
-          <label htmlFor="ex-to" className="mb-1 block text-xs font-medium text-gray-600">To</label>
+          <label htmlFor="ex-to" className="mb-1 block text-xs font-medium text-slate-600">To</label>
           <input id="ex-to" type="date" value={range.to} className={input}
             onChange={(e) => setRange({ ...range, to: e.target.value })} />
         </div>
         <div>
-          <label htmlFor="ex-status" className="mb-1 block text-xs font-medium text-gray-600">Requests with status</label>
+          <label htmlFor="ex-status" className="mb-1 block text-xs font-medium text-slate-600">Requests with status</label>
           <select id="ex-status" value={range.status} className={input}
             onChange={(e) => setRange({ ...range, status: e.target.value })}>
             <option value="">Any status</option>
@@ -145,15 +146,15 @@ function ExportBox() {
           </select>
         </div>
         <button onClick={() => run("requests")} disabled={!!busy}
-          className="inline-flex items-center gap-2 rounded-lg bg-[#1a3a6b] px-4 py-2 text-sm font-semibold text-white hover:bg-[#152f58] disabled:opacity-60">
+          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-60">
           {busy === "requests" ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />} Requests CSV
         </button>
         <button onClick={() => run("certificates")} disabled={!!busy}
-          className="inline-flex items-center gap-2 rounded-lg border border-[#1a3a6b] px-4 py-2 text-sm font-semibold text-[#1a3a6b] hover:bg-[#1a3a6b]/5 disabled:opacity-60">
+          className="inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2 text-sm font-semibold text-ink hover:bg-canvas disabled:opacity-60">
           {busy === "certificates" ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />} Certificates CSV
         </button>
       </div>
-      <p className="mt-2 text-xs text-gray-400">
+      <p className="mt-2 text-xs text-slate-400">
         Dates filter requests by submission date and certificates by issue date.
       </p>
       {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
@@ -181,19 +182,19 @@ export default function AnalyticsPage() {
   const rupees = (v) => `Rs. ${Number(v).toLocaleString("en-IN")}`;
 
   return (
-    <div className="bg-gray-50 px-4 py-10">
+    <div className="bg-canvas px-4 py-10">
       <div className="mx-auto max-w-6xl space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 className="flex items-center gap-2 text-2xl font-bold text-[#1a3a6b]">
+            <h2 className="flex items-center gap-2 page-title">
               <BarChart3 size={24} /> Analytics
             </h2>
-            <p className="text-sm text-gray-500">Verification activity, officer workload and certificates.</p>
+            <p className="text-sm text-slate-500">Verification activity, officer workload and certificates.</p>
           </div>
-          <div role="radiogroup" aria-label="Period" className="flex gap-1 rounded-lg border border-gray-200 bg-white p-1">
+          <div role="radiogroup" aria-label="Period" className="flex gap-1 rounded-lg border border-line bg-white p-1">
             {PERIODS.map((m) => (
               <button key={m} role="radio" aria-checked={months === m} onClick={() => setMonths(m)}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium ${months === m ? "bg-[#1a3a6b] text-white" : "text-gray-600 hover:bg-gray-100"}`}>
+                className={`rounded-md px-3 py-1.5 text-sm font-medium ${months === m ? "bg-primary text-white" : "text-slate-600 hover:bg-slate-100"}`}>
                 {m} months
               </button>
             ))}
@@ -207,7 +208,7 @@ export default function AnalyticsPage() {
         )}
 
         {loading && !d ? (
-          <div className="flex items-center gap-2 text-gray-500"><Loader2 size={18} className="animate-spin" /> Loading…</div>
+          <Loading label="Loading…"><div className="space-y-6"><SkeletonTiles /><div className="card p-6"><SkeletonRows rows={6} cols={4} /></div></div></Loading>
         ) : d && (
           <div className={`space-y-6 ${loading ? "opacity-60" : ""}`}>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -260,10 +261,10 @@ export default function AnalyticsPage() {
               </Panel>
             </div>
 
-            <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow">
-              <h3 className="mb-1 flex items-center gap-2 text-lg font-semibold text-gray-800"><Users size={18} /> Officer workload</h3>
-              <p className="mb-4 text-xs text-gray-500">Decisions and inspections in the last {months} months; open = assigned now.</p>
-              {d.officers.length === 0 ? <p className="text-sm text-gray-400">No active officers.</p> : (
+            <section className="rounded-xl border border-line bg-white p-6 shadow-card">
+              <h3 className="mb-1 flex items-center gap-2 text-lg font-semibold text-slate-800"><Users size={18} /> Officer workload</h3>
+              <p className="mb-4 text-xs text-slate-500">Decisions and inspections in the last {months} months; open = assigned now.</p>
+              {d.officers.length === 0 ? <p className="text-sm text-slate-400">No active officers.</p> : (
                 <DataTable rows={d.officers} columns={[
                   { key: "name", label: "Officer" }, { key: "open_assigned", label: "Open", num: true },
                   { key: "inspections_completed", label: "Inspections", num: true },
@@ -273,13 +274,13 @@ export default function AnalyticsPage() {
               )}
             </section>
 
-            <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow">
-              <h3 className="mb-1 flex items-center gap-2 text-lg font-semibold text-gray-800"><CalendarClock size={18} /> Certificates expiring in the next 30 days</h3>
-              <p className="mb-4 text-xs text-gray-500">Owners get email reminders automatically; "Re-applied" means a new request is already open.</p>
-              {d.expiring_soon.length === 0 ? <p className="text-sm text-gray-400">None in the next 30 days.</p> : (
+            <section className="rounded-xl border border-line bg-white p-6 shadow-card">
+              <h3 className="mb-1 flex items-center gap-2 text-lg font-semibold text-slate-800"><CalendarClock size={18} /> Certificates expiring in the next 30 days</h3>
+              <p className="mb-4 text-xs text-slate-500">Owners get email reminders automatically; "Re-applied" means a new request is already open.</p>
+              {d.expiring_soon.length === 0 ? <p className="text-sm text-slate-400">None in the next 30 days.</p> : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead><tr className="border-b text-xs uppercase text-gray-400">
+                    <thead><tr className="border-b text-xs uppercase text-slate-400">
                       <th className="pb-2 pr-4">Certificate</th><th className="pb-2 pr-4">Instrument</th>
                       <th className="pb-2 pr-4">Owner</th><th className="pb-2 pr-4 text-right">Days left</th><th className="pb-2">Status</th>
                     </tr></thead>
@@ -287,9 +288,9 @@ export default function AnalyticsPage() {
                       {d.expiring_soon.map((c) => (
                         <tr key={c.id} className="border-b last:border-0">
                           <td className="py-2 pr-4 font-mono">
-                            <Link to={`/officer/requests/${c.request_id}`} className="text-[#1a3a6b] hover:underline">{c.certificate_number}</Link>
+                            <Link to={`/officer/requests/${c.request_id}`} className="text-primary hover:underline">{c.certificate_number}</Link>
                           </td>
-                          <td className="py-2 pr-4">{c.instrument} <span className="font-mono text-xs text-gray-500">({c.serial_number})</span></td>
+                          <td className="py-2 pr-4">{c.instrument} <span className="font-mono text-xs text-slate-500">({c.serial_number})</span></td>
                           <td className="py-2 pr-4">{c.owner}</td>
                           <td className="py-2 pr-4 text-right tabular-nums">{c.days_left}</td>
                           <td className="py-2">{c.reapplied

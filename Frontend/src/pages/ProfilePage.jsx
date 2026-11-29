@@ -27,9 +27,9 @@ function Field({ id, label, error, children, hint }) {
   const { t } = useT();
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-gray-700">{t(label)}</label>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-slate-700">{t(label)}</label>
       {children}
-      {hint && !error && <p className="mt-1 text-xs text-gray-400">{hint}</p>}
+      {hint && !error && <p className="mt-1 text-xs text-slate-400">{hint}</p>}
       {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
     </div>
   );
@@ -97,23 +97,23 @@ function ProfileForm() {
           </Field>
         </div>
       </div>
-      <fieldset className="space-y-3 rounded-xl bg-gray-50 p-4">
-        <legend className="px-1 text-sm font-semibold text-gray-700">{t("Notifications")}</legend>
+      <fieldset className="space-y-3 rounded-xl bg-slate-50 p-4">
+        <legend className="px-1 text-sm font-semibold text-slate-700">{t("Notifications")}</legend>
         <div className="flex flex-wrap items-center gap-3">
-          <label htmlFor="pf-preferred_language" className="text-sm text-gray-700">
+          <label htmlFor="pf-preferred_language" className="text-sm text-slate-700">
             {t("Language for emails")}
           </label>
           <select id="pf-preferred_language" name="preferred_language" value={form.preferred_language}
             onChange={change}
-            className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm focus:border-[#1a3a6b] focus:outline-none">
+            className="rounded-lg border border-line bg-white px-3 py-1.5 text-sm focus:border-primary focus:outline-none">
             <option value="en">English</option>
             <option value="hi">हिन्दी (Hindi)</option>
           </select>
         </div>
       </fieldset>
       <button type="submit" disabled={busy || !dirty}
-        className="inline-flex items-center gap-2 rounded-lg bg-[#1a3a6b] px-5 py-2.5 text-sm font-semibold
-                   text-white hover:bg-[#152f58] disabled:opacity-40">
+        className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold
+                   text-white hover:bg-primary-hover disabled:opacity-40">
         {busy ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}{" "}{t("Save changes")}</button>
     </form>
   );
@@ -181,14 +181,14 @@ function ChangePasswordForm() {
       </div>
       <div className="flex flex-wrap items-center gap-4">
         <button type="submit" disabled={busy}
-          className="inline-flex items-center gap-2 rounded-lg bg-[#1a3a6b] px-5 py-2.5 text-sm font-semibold
-                     text-white hover:bg-[#152f58] disabled:opacity-60">
+          className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold
+                     text-white hover:bg-primary-hover disabled:opacity-60">
           {busy ? <Loader2 size={16} className="animate-spin" /> : <KeyRound size={16} />}{" "}{t("Change password")}</button>
         <button type="button" onClick={() => setShow(!show)}
-          className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700">
+          className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700">
           {show ? <EyeOff size={15} /> : <Eye size={15} />} {show ? t("Hide") : t("Show")}{" "}{t("passwords")}</button>
       </div>
-      <p className="text-xs text-gray-500">{t("Changing your password signs you out on all other devices. You'll get an email confirming the change.")}</p>
+      <p className="text-xs text-slate-500">{t("Changing your password signs you out on all other devices. You'll get an email confirming the change.")}</p>
     </form>
   );
 }
@@ -198,33 +198,33 @@ export default function ProfilePage() {
   const { user } = useAuth();
 
   return (
-    <div className="bg-gray-50 px-4 py-10">
+    <div className="bg-canvas px-4 py-10">
       <div className="mx-auto max-w-3xl space-y-6">
         <div className="flex flex-wrap items-center gap-4">
-          <UserCircle size={48} className="text-[#1a3a6b]" />
+          <UserCircle size={48} className="text-ink" />
           <div>
-            <h2 className="text-2xl font-bold text-[#1a3a6b]">{t("My Profile")}</h2>
-            <p className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
+            <h2 className="page-title">{t("My Profile")}</h2>
+            <p className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
               <span className="break-all">{user.email}</span>
               {user.email_verified && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-800">
                   <BadgeCheck size={13} />{" "}{t("Verified")}</span>
               )}
-              <span className="rounded-full bg-[#1a3a6b]/10 px-2 py-0.5 text-xs font-semibold text-[#1a3a6b]">
+              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-ink">
                 {t(user.role_display)}
               </span>
             </p>
-            <p className="text-xs text-gray-400">{t("Member since")}{" "}{new Date(user.date_joined).toLocaleDateString()}{t(". Your email address and role can only be changed by an administrator.")}</p>
+            <p className="text-xs text-slate-400">{t("Member since")}{" "}{new Date(user.date_joined).toLocaleDateString()}{t(". Your email address and role can only be changed by an administrator.")}</p>
           </div>
         </div>
 
-        <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow">
-          <h3 className="mb-4 text-lg font-semibold text-gray-800">{t("Personal details")}</h3>
+        <section className="rounded-xl border border-line bg-white p-6 shadow-card">
+          <h3 className="mb-4 text-lg font-semibold text-slate-800">{t("Personal details")}</h3>
           <ProfileForm />
         </section>
 
-        <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow">
-          <h3 className="mb-4 text-lg font-semibold text-gray-800">{t("Change password")}</h3>
+        <section className="rounded-xl border border-line bg-white p-6 shadow-card">
+          <h3 className="mb-4 text-lg font-semibold text-slate-800">{t("Change password")}</h3>
           <ChangePasswordForm />
         </section>
       </div>

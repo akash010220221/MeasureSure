@@ -32,17 +32,22 @@ export default function LanguageSwitcher({ className = "" }) {
     }
   };
 
+  // Compact segmented control: "EN | हि"
   return (
-    <div role="group" aria-label="Language / भाषा" className={`flex items-center gap-1 ${className}`}>
-      {LANGUAGES.map((l, i) => (
-        <span key={l.code} className="flex items-center gap-1">
-          {i > 0 && <span aria-hidden="true">|</span>}
-          <button type="button" lang={l.code} onClick={() => choose(l.code)} aria-pressed={lang === l.code}
-            className={lang === l.code ? "font-semibold text-white" : "hover:text-white hover:underline"}>
-            {l.label}
+    <div role="group" aria-label="Language / भाषा"
+      className={`inline-flex items-center rounded-lg border border-line bg-canvas p-0.5 ${className}`}>
+      {LANGUAGES.map((l) => {
+        const active = lang === l.code;
+        return (
+          <button key={l.code} type="button" lang={l.code} onClick={() => choose(l.code)} aria-pressed={active}
+            title={l.label}
+            className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-all ${
+              active ? "bg-surface text-ink shadow-xs" : "text-muted hover:text-ink"}`}>
+            {l.code === "en" ? "EN" : "हि"}
+            <span className="sr-only"> {l.label}</span>
           </button>
-        </span>
-      ))}
+        );
+      })}
     </div>
   );
 }

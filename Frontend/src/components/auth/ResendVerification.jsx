@@ -26,8 +26,8 @@ export default function ResendVerification({ email }) {
   return (
     <div className="space-y-2">
       <button type="button" onClick={resend} disabled={state.busy || !email}
-        className="inline-flex items-center gap-2 rounded-lg border border-[#1a3a6b] px-4 py-2 text-sm
-                   font-medium text-[#1a3a6b] hover:bg-[#1a3a6b]/5 disabled:opacity-50">
+        className="inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2 text-sm
+                   font-medium text-ink hover:bg-canvas disabled:opacity-50">
         {state.busy ? <Loader2 size={15} className="animate-spin" /> : <MailCheck size={15} />}{t("Resend verification email")}</button>
       {state.message && <p role="status" className="text-sm text-green-700">{state.message}</p>}
       {state.error && <p role="alert" className="text-sm text-red-600">{state.error}</p>}

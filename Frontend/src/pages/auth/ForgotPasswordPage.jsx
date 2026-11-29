@@ -36,23 +36,23 @@ export default function ForgotPasswordPage() {
         <div className="space-y-5 text-center">
           <MailCheck size={40} className="mx-auto text-green-600" />
           <Alert kind="success">{sent}</Alert>
-          <p className="text-sm text-gray-500">{t("Check your inbox and spam folder. The link works once and expires in 1 hour.")}</p>
-          <Link to="/login" className="inline-block text-sm font-semibold text-[#1a3a6b] hover:underline">{t("Back to Sign In")}</Link>
+          <p className="text-sm text-slate-500">{t("Check your inbox and spam folder. The link works once and expires in 1 hour.")}</p>
+          <Link to="/login" className="inline-block text-sm font-semibold text-primary hover:underline">{t("Back to Sign In")}</Link>
         </div>
       ) : (
         <form onSubmit={submit} className="space-y-5">
           {error && <Alert>{error}</Alert>}
           <div>
-            <label htmlFor="fp-email" className="mb-1.5 block text-sm font-medium text-gray-700">{t("Email Address")}</label>
+            <label htmlFor="fp-email" className="mb-1.5 block text-sm font-medium text-slate-700">{t("Email Address")}</label>
             <input id="fp-email" type="email" required autoComplete="email" value={email}
               onChange={(e) => setEmail(e.target.value)} placeholder={t("you@example.com")}
               className={inputClass(false)} />
           </div>
           <button type="submit" disabled={busy}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#1a3a6b] py-3
-                       font-semibold text-white hover:bg-[#152f58] disabled:opacity-60">
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3
+                       font-semibold text-white hover:bg-primary-hover disabled:opacity-60">
             {busy && <Loader2 size={18} className="animate-spin" />}{" "}{t("Send reset link")}</button>
-          <p className="text-center text-sm text-gray-500">{t("Remembered it?")}{" "}<Link to="/login" className="font-semibold text-[#1a3a6b] hover:underline">{t("Sign in")}</Link>
+          <p className="text-center text-sm text-slate-500">{t("Remembered it?")}{" "}<Link to="/login" className="font-semibold text-primary hover:underline">{t("Sign in")}</Link>
           </p>
         </form>
       )}

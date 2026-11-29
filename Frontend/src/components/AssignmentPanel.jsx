@@ -45,14 +45,14 @@ export default function AssignmentPanel({ vr, onDone }) {
   }
   if (officers === null) {
     return (
-      <p className="flex items-center gap-2 text-sm text-gray-400">
+      <p className="flex items-center gap-2 text-sm text-slate-400">
         <Loader2 size={16} className="animate-spin" /> Loading officers…
       </p>
     );
   }
   if (officers.length === 0) {
     return (
-      <p className="text-sm text-gray-500">
+      <p className="text-sm text-slate-500">
         No active Verification Officers yet. Set a user's role to "Verification Officer"
         in the admin portal first.
       </p>
@@ -63,12 +63,12 @@ export default function AssignmentPanel({ vr, onDone }) {
     <form onSubmit={submit} className="space-y-3">
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-[16rem] flex-1">
-          <label htmlFor="assign-officer" className="mb-1 block text-xs font-medium text-gray-600">
+          <label htmlFor="assign-officer" className="mb-1 block text-xs font-medium text-slate-600">
             Handling officer
           </label>
           <select id="assign-officer" value={selected} onChange={(e) => setSelected(e.target.value)}
-            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800
-                       focus:border-[#1a3a6b] focus:outline-none focus:ring-2 focus:ring-[#1a3a6b]/20">
+            className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-slate-800
+                       focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15">
             <option value="">— Unassigned —</option>
             {officers.map((o) => (
               <option key={o.id} value={o.id}>
@@ -78,13 +78,13 @@ export default function AssignmentPanel({ vr, onDone }) {
           </select>
         </div>
         <button type="submit" disabled={busy || unchanged}
-          className="inline-flex items-center gap-2 rounded-lg bg-[#1a3a6b] px-5 py-2 text-sm
-                     font-semibold text-white hover:bg-[#152f58] disabled:opacity-50">
+          className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2 text-sm
+                     font-semibold text-white hover:bg-primary-hover disabled:opacity-50">
           {busy ? <Loader2 size={15} className="animate-spin" /> : <UserCog size={15} />}
           {selected ? (current ? "Reassign" : "Assign") : "Unassign"}
         </button>
       </div>
-      <p className="text-xs text-gray-500">
+      <p className="text-xs text-slate-500">
         "open" = requests currently assigned to that officer and not yet closed. Reassigning
         also moves a scheduled inspection to the new officer.
       </p>

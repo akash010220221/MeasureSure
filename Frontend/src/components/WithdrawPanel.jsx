@@ -31,7 +31,7 @@ export default function WithdrawPanel({ vr, onDone }) {
   if (!open) {
     return (
       <button onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100">
+        className="inline-flex items-center gap-1.5 rounded-lg border border-line px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100">
         <Undo2 size={15} />{" "}{t("Withdraw this request")}</button>
     );
   }
@@ -56,7 +56,7 @@ export default function WithdrawPanel({ vr, onDone }) {
           className="inline-flex items-center gap-2 rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-60">
           {busy && <Loader2 size={15} className="animate-spin" />}{" "}{t("Yes, withdraw")}</button>
         <button type="button" onClick={() => setOpen(false)}
-          className="rounded-lg px-4 py-2 text-sm text-gray-700 hover:bg-red-100">{t("Keep request")}</button>
+          className="rounded-lg px-4 py-2 text-sm text-slate-700 hover:bg-red-100">{t("Keep request")}</button>
       </div>
     </form>
   );

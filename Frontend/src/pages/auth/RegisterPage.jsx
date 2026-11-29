@@ -3,7 +3,7 @@ import { UserPlus, Eye, EyeOff, Loader2, AlertCircle, MailCheck } from "lucide-r
 import { useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { parseApiError } from "../../api";
-import AuthCard from "../../components/auth/AuthCard";
+import AuthCard, { AuthShell } from "../../components/auth/AuthCard";
 import ResendVerification from "../../components/auth/ResendVerification";
 import { useT } from "../../i18n";
 
@@ -13,16 +13,13 @@ const EMPTY = {
 };
 
 const inputClass = (hasError) =>
-  "w-full rounded-lg border px-4 py-2.5 text-gray-800 focus:outline-none focus:ring-2 " +
-  (hasError
-    ? "border-red-400 focus:border-red-500 focus:ring-red-500/20"
-    : "border-gray-300 focus:border-[#1a3a6b] focus:ring-[#1a3a6b]/20");
+  hasError ? "field-input border-red-400 focus:border-danger focus:ring-red-500/10" : "field-input";
 
 function Field({ label, name, required, error, children }) {
   const { t } = useT();
   return (
     <div>
-      <label htmlFor={name} className="mb-1.5 block text-sm font-medium text-gray-700">
+      <label htmlFor={name} className="mb-1.5 block text-sm font-medium text-slate-700">
         {t(label)} {required && <span className="text-red-500">*</span>}
       </label>
       {children}
@@ -52,13 +49,13 @@ export default function RegisterPage() {
       <AuthCard icon={MailCheck} iconBg="bg-green-100" iconColor="text-green-700"
         title={t("Check your email")} subtitle={t("One more step to activate your account")}>
         <div className="space-y-5 text-center">
-          <p className="text-sm text-gray-700">{t("We've sent a verification link to")}{" "}<b className="break-all">{registeredEmail}</b>{t(". Click the link in that email, then sign in.")}</p>
-          <p className="text-xs text-gray-500">{t("Can't find it? Check your spam folder. The link expires in 3 days.")}</p>
+          <p className="text-sm text-slate-700">{t("We've sent a verification link to")}{" "}<b className="break-all">{registeredEmail}</b>{t(". Click the link in that email, then sign in.")}</p>
+          <p className="text-xs text-slate-500">{t("Can't find it? Check your spam folder. The link expires in 3 days.")}</p>
           <div className="flex justify-center">
             <ResendVerification email={registeredEmail} />
           </div>
           <button onClick={() => navigate("/login", { state: { ...location.state, email: registeredEmail } })}
-            className="text-sm font-semibold text-[#1a3a6b] hover:underline">{t("Go to Sign In")}</button>
+            className="text-sm font-semibold text-primary hover:underline">{t("Go to Sign In")}</button>
         </div>
       </AuthCard>
     );
@@ -103,18 +100,7 @@ export default function RegisterPage() {
   );
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4 py-16">
-      <div className="w-full max-w-lg">
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center
-                          rounded-full bg-[#f4a700]">
-            <UserPlus size={28} className="text-[#1a3a6b]" />
-          </div>
-          <h2 className="text-2xl font-bold text-[#1a3a6b]">{t("Create Account")}</h2>
-          <p className="mt-1 text-sm text-gray-500">{t("Register as an Applicant on the MeasureSure Portal")}</p>
-        </div>
-
-        <div className="rounded-2xl bg-white p-8 shadow-lg border border-gray-100">
+    <AuthShell icon={UserPlus} wide title={t("Create Account")} subtitle={t("Register as an Applicant on the MeasureSure Portal")}>
           {error && (
             <div role="alert"
               className="mb-5 flex items-start gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-700">
@@ -157,7 +143,7 @@ export default function RegisterPage() {
                 })}
                 <button type="button" onClick={() => setShow(!show)}
                   aria-label={show ? t("Hide password") : t("Show password")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
                   {show ? <EyeOff size={18}/> : <Eye size={18}/>}
                 </button>
               </div>
@@ -170,27 +156,25 @@ export default function RegisterPage() {
               })}
             </Field>
 
-            <label className="flex items-start gap-2 text-sm text-gray-600 cursor-pointer">
+            <label className="flex items-start gap-2 text-sm text-slate-600 cursor-pointer">
               <input type="checkbox" className="mt-0.5 rounded"
                 checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
-              <span>{t("I agree to the")}{" "}<Link to="/" className="text-[#1a3a6b] hover:underline">{t("Terms of Use")}</Link>{" "}{t("and")}{" "}<Link to="/" className="text-[#1a3a6b] hover:underline">{t("Privacy Policy")}</Link></span>
+              <span>{t("I agree to the")}{" "}<Link to="/" className="text-primary hover:underline">{t("Terms of Use")}</Link>{" "}{t("and")}{" "}<Link to="/" className="text-primary hover:underline">{t("Privacy Policy")}</Link></span>
             </label>
 
             <button type="submit" disabled={loading}
               className="flex w-full items-center justify-center gap-2 rounded-lg
-                         bg-[#f4a700] py-3 font-bold text-[#1a3a6b]
-                         hover:bg-[#e09900] transition-colors disabled:opacity-60">
+                         bg-primary py-3 font-semibold text-white
+                         hover:bg-primary-hover transition-colors disabled:opacity-60">
               {loading && <Loader2 size={18} className="animate-spin" />}
               {loading ? t("Creating account…") : t("Create Account")}
             </button>
           </form>
 
-          <div className="mt-6 text-center text-sm text-gray-500">{t("Already have an account?")}{" "}
+          <div className="mt-6 text-center text-sm text-slate-500">{t("Already have an account?")}{" "}
             <Link to="/login" state={location.state}
-              className="font-semibold text-[#1a3a6b] hover:underline">{t("Sign In")}</Link>
+              className="font-semibold text-primary hover:underline">{t("Sign In")}</Link>
           </div>
-        </div>
-      </div>
-    </div>
+    </AuthShell>
   );
 }

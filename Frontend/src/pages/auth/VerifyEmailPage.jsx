@@ -26,7 +26,7 @@ export default function VerifyEmailPage() {
   if (result.token !== token) {
     return (
       <AuthCard icon={Loader2} title={t("Verifying your email…")}>
-        <p className="flex items-center justify-center gap-2 text-sm text-gray-500">
+        <p className="flex items-center justify-center gap-2 text-sm text-slate-500">
           <Loader2 size={18} className="animate-spin" />{" "}{t("Please wait a moment.")}</p>
       </AuthCard>
     );
@@ -37,7 +37,7 @@ export default function VerifyEmailPage() {
       <div className="space-y-5 text-center">
         <Alert kind="success">{result.message}</Alert>
         <Link to="/login" state={{ email: result.email }}
-          className="inline-block rounded-lg bg-[#1a3a6b] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#152f58]">{t("Sign In")}</Link>
+          className="inline-block rounded-lg bg-primary px-6 py-2.5 text-sm font-semibold text-white hover:bg-primary-hover">{t("Sign In")}</Link>
       </div>
     </AuthCard>
   ) : (
@@ -45,7 +45,7 @@ export default function VerifyEmailPage() {
       <div className="space-y-5">
         <Alert>{result.message}</Alert>
         <div className="space-y-2">
-          <label htmlFor="ve-email" className="block text-sm font-medium text-gray-700">{t("Enter your email to get a new link")}</label>
+          <label htmlFor="ve-email" className="block text-sm font-medium text-slate-700">{t("Enter your email to get a new link")}</label>
           <input id="ve-email" type="email" value={resendEmail} placeholder={t("you@example.com")}
             onChange={(e) => setResendEmail(e.target.value)} className={inputClass(false)} />
           <ResendVerification email={resendEmail.trim()} />
