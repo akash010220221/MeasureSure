@@ -83,7 +83,7 @@ def _send_now(kind, user, content, request_id, sensitive=False):
             body=text, request_id=request_id, status=EmailLog.Status.FAILED, error=str(exc),
             backend=backend,
         )
-        return
+        return False
     EmailLog.objects.create(
         kind=kind, recipient=user, to_email=to_email, subject=content.subject,
         body=REDACTED_BODY if sensitive else text, request_id=request_id,
@@ -96,6 +96,7 @@ def _send_now(kind, user, content, request_id, sensitive=False):
         )
     else:
         logger.info("Email %s sent to %s via %s", kind, to_email, backend)
+    return True
 
 
 def queue_email(kind, user, content: EmailContent, request=None, sensitive=False, force=False):
@@ -111,3 +112,15 @@ def queue_email(kind, user, content: EmailContent, request=None, sensitive=False
         return
     request_id = request.pk if request is not None else None
     transaction.on_commit(lambda: _send_now(kind, user, content, request_id, sensitive))
+
+
+def send_email_now(kind, user, content: EmailContent, request=None):
+    """
+    Send immediately (not on commit) and return True if the mail server accepted it.
+    For batch jobs that must only record success, e.g. expiry reminders.
+    """
+    if not settings.EMAIL_NOTIFICATIONS_ENABLED:
+        return False
+    if user is None or not user.email or not user.is_active:
+        return False
+    return _send_now(kind, user, content, request.pk if request is not None else None)

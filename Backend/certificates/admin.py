@@ -1,6 +1,17 @@
 from django.contrib import admin
 
-from .models import Certificate
+from .models import Certificate, CertificateReminder
+
+
+class CertificateReminderInline(admin.TabularInline):
+    model = CertificateReminder
+    extra = 0
+    can_delete = False
+    readonly_fields = ("stage", "sent_at")
+    verbose_name_plural = "Expiry reminders sent"
+
+    def has_add_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(Certificate)
@@ -13,6 +24,8 @@ class CertificateAdmin(admin.ModelAdmin):
     readonly_fields = ("certificate_number", "verification_code", "request", "issued_at",
                        "valid_from", "valid_until", "issued_by", "revoked_at", "revoked_by",
                        "revoke_reason", "status_label", "snapshot")
+
+    inlines = [CertificateReminderInline]
 
     @admin.display(description="Status")
     def status_label(self, obj):

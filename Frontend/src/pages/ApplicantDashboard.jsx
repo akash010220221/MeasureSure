@@ -7,7 +7,7 @@ import {
 import api, { parseApiError } from "../api";
 import { useAuth } from "../context/AuthContext";
 import StatusBadge from "../components/StatusBadge";
-import { CertificateStatusBadge, DownloadCertificateButton } from "../components/CertificateCard";
+import { CertificateStatusBadge, DownloadCertificateButton, ExpiryText } from "../components/CertificateCard";
 import { formatCapacity } from "../constants/instrument";
 
 const OPEN_STATUSES = ["submitted", "under_review", "inspection_scheduled"];
@@ -211,6 +211,7 @@ export default function ApplicantDashboard() {
                             <span className="text-xs text-gray-500">
                               until {new Date(inst.current_certificate.valid_until).toLocaleDateString()}
                             </span>
+                            <ExpiryText certificate={inst.current_certificate} className="text-xs" />
                             <DownloadCertificateButton certificate={inst.current_certificate} compact />
                           </div>
                         ) : (

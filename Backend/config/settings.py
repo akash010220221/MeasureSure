@@ -203,6 +203,13 @@ FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
 CERTIFICATE_VALIDITY_MONTHS = int(os.getenv("CERTIFICATE_VALIDITY_MONTHS", "12"))
 # Short code printed on certificate numbers: MS-2026-000012
 CERTIFICATE_NUMBER_PREFIX = os.getenv("CERTIFICATE_NUMBER_PREFIX", "MS")
+# Email the owner this many days before a certificate expires (comma-separated)
+CERTIFICATE_REMINDER_DAYS = sorted(
+    {int(d) for d in os.getenv("CERTIFICATE_REMINDER_DAYS", "30,7").split(",") if d.strip()},
+    reverse=True,
+)
+# Send the "has expired" notice only for certificates expired at most this many days ago
+CERTIFICATE_EXPIRED_NOTICE_WINDOW = int(os.getenv("CERTIFICATE_EXPIRED_NOTICE_WINDOW", "30"))
 
 
 # ── Email notifications ─────────────────────────────────────────────────────

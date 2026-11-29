@@ -173,3 +173,39 @@ def officer_assigned(vr, officer, previous, by):
             outro="No further action is needed from you on this request.",
             tone="warning",
         ), request=vr)
+
+
+# -- Certificate expiry (sent by the daily send_expiry_reminders job) ---------
+
+def expiry_reminder_content(cert, stage, days_left):
+    """Email content for an expiry reminder; the caller sends it synchronously."""
+    vr = cert.request
+    details = [
+        ("Certificate No.", cert.certificate_number),
+        ("Instrument", _instrument(vr)),
+        ("Valid until", _date(cert.valid_until)),
+    ]
+    apply = dict(action_label="Apply for re-verification",
+                 action_url=f"{settings.FRONTEND_URL}/dashboard")
+
+    if stage == "expired":
+        return EmailContent(
+            subject=f"Certificate {cert.certificate_number} has expired",
+            heading="Your verification certificate has expired",
+            intro="The instrument below is no longer covered by a valid verification "
+                  "certificate. Using an unverified weighing or measuring instrument in trade "
+                  "is not permitted - please apply for re-verification as soon as possible.",
+            details=details, tone="danger", **apply,
+        )
+
+    when = "today" if days_left == 0 else ("tomorrow" if days_left == 1 else f"in {days_left} days")
+    return EmailContent(
+        subject=f"Certificate {cert.certificate_number} expires {when}",
+        heading=f"Your verification certificate expires {when}",
+        intro="Please apply for re-verification before the expiry date so the instrument "
+              "can be inspected in time and stays legally usable.",
+        details=details + [("Days remaining", str(days_left))],
+        outro="From your dashboard, click \"Request Re-verification\" next to this instrument - "
+              "your instrument details are already filled in.",
+        tone="warning" if days_left <= 7 else "info", **apply,
+    )

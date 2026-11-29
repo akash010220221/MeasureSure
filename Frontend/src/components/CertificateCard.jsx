@@ -18,6 +18,39 @@ export function CertificateStatusBadge({ status, label }) {
   );
 }
 
+// Within this many days of expiry the certificate is flagged as due for re-verification
+const EXPIRY_WARNING_DAYS = 30;
+
+/** "Expires in N days" / "Expired" text for a certificate summary, or null if not relevant. */
+export function ExpiryText({ certificate, className = "" }) {
+  const days = certificate.days_left;
+  if (certificate.status === "expired") {
+    return <span className={`font-semibold text-red-700 ${className}`}>Expired · due for re-verification</span>;
+  }
+  if (certificate.status !== "valid" || days === undefined || days > EXPIRY_WARNING_DAYS) return null;
+  const when = days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
+  return <span className={`font-semibold text-amber-700 ${className}`}>Expires {when}</span>;
+}
+
+function ExpiryNotice({ certificate }) {
+  const show = certificate.status === "expired" ||
+    (certificate.status === "valid" && certificate.days_left <= EXPIRY_WARNING_DAYS);
+  if (!show) return null;
+  const expired = certificate.status === "expired";
+  return (
+    <div role="status"
+      className={`flex items-start gap-2 rounded-lg p-3 text-sm ${expired ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-900"}`}>
+      <Clock size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+      <span>
+        <ExpiryText certificate={certificate} />.{" "}
+        {expired
+          ? "The instrument must not be used in trade until it is re-verified."
+          : "Apply for re-verification now so the inspection can be done before it expires."}
+      </span>
+    </div>
+  );
+}
+
 export function DownloadCertificateButton({ certificate, compact = false }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -89,6 +122,8 @@ export default function CertificateCard({ certificate, canRevoke = false, onChan
         </div>
         <CertificateStatusBadge status={certificate.status} label={certificate.status_display} />
       </div>
+
+      <ExpiryNotice certificate={certificate} />
 
       <div className="flex flex-wrap items-center gap-4">
         <DownloadCertificateButton certificate={certificate} />

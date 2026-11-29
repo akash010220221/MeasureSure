@@ -98,4 +98,29 @@ class Certificate(models.Model):
             "status_display": self.Status(status).label,
             "valid_from": self.valid_from,
             "valid_until": self.valid_until,
+            # Negative once expired; the UI warns when this gets small
+            "days_left": self.days_left,
         }
+
+    @property
+    def days_left(self):
+        """Days until valid_until (0 = last valid day, negative = expired)."""
+        return (self.valid_until - timezone.localdate()).days
+
+
+class CertificateReminder(models.Model):
+    """One row per expiry reminder stage already emailed for a certificate."""
+
+    certificate = models.ForeignKey(Certificate, on_delete=models.CASCADE, related_name="reminders")
+    # "30" / "7" (days before expiry, from CERTIFICATE_REMINDER_DAYS) or "expired"
+    stage = models.CharField(max_length=20)
+    sent_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-sent_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["certificate", "stage"], name="one_reminder_per_stage"),
+        ]
+
+    def __str__(self):
+        return f"{self.certificate} - {self.stage}"

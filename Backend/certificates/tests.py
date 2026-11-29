@@ -161,3 +161,108 @@ class CertificateTests(APITestCase):
         self.assertEqual(self.client.get("/api/certificates/").json(), [])
         self.client.force_authenticate(self.officer)
         self.assertEqual(len(self.client.get("/api/certificates/").json()), 1)
+
+
+# -- Expiry reminders ----------------------------------------------------------
+
+from io import StringIO  # noqa: E402
+from unittest import mock  # noqa: E402
+
+from django.core import mail  # noqa: E402
+from django.core.management import call_command  # noqa: E402
+from django.test import override_settings  # noqa: E402
+
+from notifications.models import EmailLog  # noqa: E402
+
+from .models import CertificateReminder  # noqa: E402
+from .reminders import send_due_reminders  # noqa: E402
+
+
+class ExpiryReminderTests(APITestCase):
+    """Borrows CertificateTests' fixtures without re-running its tests."""
+
+    approve_new_request = CertificateTests.approve_new_request
+
+    def setUp(self):
+        CertificateTests.setUp(self)
+        self.cert = self.approve_new_request().certificate
+        self.until = self.cert.valid_until
+        mail.outbox.clear()
+
+    def run_on(self, days_before_expiry):
+        today = self.until - timedelta(days=days_before_expiry)
+        return send_due_reminders(today)
+
+    def stages(self):
+        return set(CertificateReminder.objects.filter(certificate=self.cert)
+                   .values_list("stage", flat=True))
+
+    def test_nothing_due_far_from_expiry(self):
+        sent, failed, due = self.run_on(60)
+        self.assertEqual((sent, failed, due), ([], [], []))
+
+    def test_30_then_7_then_expired_each_once(self):
+        sent, _, _ = self.run_on(30)
+        self.assertEqual(len(sent), 1)
+        self.assertIn("expires in 30 days", mail.outbox[-1].subject)
+        self.assertEqual(mail.outbox[-1].to, ["alice@example.com"])
+        self.assertEqual(self.run_on(29)[0], [])          # not again the next day
+
+        self.assertEqual(len(self.run_on(7)[0]), 1)
+        self.assertIn("expires in 7 days", mail.outbox[-1].subject)
+        self.assertEqual(self.run_on(3)[0], [])
+
+        self.assertEqual(len(self.run_on(-1)[0]), 1)       # day after expiry
+        self.assertIn("has expired", mail.outbox[-1].subject)
+        self.assertEqual(self.run_on(-2)[0], [])
+        self.assertEqual(self.stages(), {"30", "7", "expired"})
+        self.assertEqual(len(mail.outbox), 3)
+
+    def test_missed_days_send_only_the_most_urgent(self):
+        sent, _, _ = self.run_on(5)                        # job didn't run at 30 or 7
+        self.assertEqual([s.stage for s in sent], ["7"])
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(self.stages(), {"30", "7"})        # 30-day one never fires later
+
+    def test_skipped_when_reapplied_revoked_or_old(self):
+        from applications.services import open_verification_request
+        open_verification_request(self.alice, self.instrument)       # re-verification open
+        self.assertEqual(self.run_on(7)[2], [])
+
+    def test_skipped_when_revoked(self):
+        Certificate.objects.filter(pk=self.cert.pk).update(revoked_at=timezone.now())
+        self.assertEqual(self.run_on(7)[2], [])
+
+    def test_long_expired_certificates_are_ignored(self):
+        self.assertEqual(self.run_on(-40)[2], [])
+
+    def test_failed_send_is_retried_next_run(self):
+        with mock.patch("django.core.mail.EmailMultiAlternatives.send",
+                        side_effect=ConnectionRefusedError("SMTP down")):
+            sent, failed, _ = self.run_on(7)
+        self.assertEqual((len(sent), len(failed)), (0, 1))
+        self.assertEqual(self.stages(), set())
+        self.assertEqual(EmailLog.objects.filter(kind="certificate_expiry_7").last().status, "failed")
+        self.assertEqual(len(self.run_on(6)[0]), 1)         # retried and sent
+
+    def test_command_dry_run_sends_nothing(self):
+        out = StringIO()
+        today = (self.until - timedelta(days=7)).isoformat()
+        call_command("send_expiry_reminders", "--dry-run", "--today", today, stdout=out)
+        self.assertIn("WOULD SEND", out.getvalue())
+        self.assertEqual(mail.outbox, [])
+        self.assertEqual(self.stages(), set())
+
+        call_command("send_expiry_reminders", "--today", today, stdout=out)
+        self.assertIn("[SENT]", out.getvalue())
+        self.assertEqual(len(mail.outbox), 1)
+
+    @override_settings(CERTIFICATE_REMINDER_DAYS=[60, 14, 1])
+    def test_custom_reminder_days(self):
+        self.assertEqual([s.stage for s in self.run_on(14)[0]], ["14"])
+
+    def test_days_left_in_api_summary(self):
+        self.client.force_authenticate(self.alice)
+        inst = self.client.get("/api/instruments/").json()[0]
+        self.assertEqual(inst["current_certificate"]["days_left"],
+                         (self.until - timezone.localdate()).days)
