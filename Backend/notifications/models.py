@@ -22,6 +22,9 @@ class EmailLog(models.Model):
         related_name="email_logs",
     )
     status = models.CharField(max_length=10, choices=Status.choices)
+    # Which Django email backend handled it: "smtp" = really delivered to the
+    # mail server; "console" = only printed in the runserver terminal
+    backend = models.CharField(max_length=30, blank=True)
     error = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

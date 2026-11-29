@@ -51,8 +51,15 @@ def _render(user, content: EmailContent):
     return text, html
 
 
+def _backend_name():
+    """'django.core.mail.backends.smtp.EmailBackend' → 'smtp'."""
+    parts = settings.EMAIL_BACKEND.split(".")
+    return parts[-2] if len(parts) >= 2 else settings.EMAIL_BACKEND
+
+
 def _send_now(kind, user, content, request_id):
     to_email = user.email
+    backend = _backend_name()
     text = ""
     try:
         text, html = _render(user, content)
@@ -69,13 +76,20 @@ def _send_now(kind, user, content, request_id):
         EmailLog.objects.create(
             kind=kind, recipient=user, to_email=to_email, subject=content.subject,
             body=text, request_id=request_id, status=EmailLog.Status.FAILED, error=str(exc),
+            backend=backend,
         )
         return
     EmailLog.objects.create(
         kind=kind, recipient=user, to_email=to_email, subject=content.subject,
-        body=text, request_id=request_id, status=EmailLog.Status.SENT,
+        body=text, request_id=request_id, status=EmailLog.Status.SENT, backend=backend,
     )
-    logger.info("Email %s sent to %s", kind, to_email)
+    if backend == "console":
+        logger.warning(
+            "Email %s to %s was only PRINTED (console backend), not delivered. "
+            "Set EMAIL_HOST in .env and restart the server to send real email.", kind, to_email,
+        )
+    else:
+        logger.info("Email %s sent to %s via %s", kind, to_email, backend)
 
 
 def queue_email(kind, user, content: EmailContent, request=None):

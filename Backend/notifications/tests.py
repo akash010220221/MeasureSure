@@ -164,3 +164,14 @@ class NotificationTests(APITestCase):
         html = self.last().alternatives[0][0]
         self.assertNotIn("<script>", html)
         self.assertIn("&lt;script&gt;", html)
+
+
+class BackendRecordingTests(APITestCase):
+    def test_backend_is_recorded_and_console_is_flagged(self):
+        from .mailer import EmailContent, queue_email
+
+        user = make_user("bob@example.com")
+        with override_settings(EMAIL_BACKEND="django.core.mail.backends.console.EmailBackend"),                 self.assertLogs("notifications", level="WARNING") as logs,                 mock.patch("sys.stdout"),                 self.captureOnCommitCallbacks(execute=True):
+            queue_email("test", user, EmailContent(subject="s", heading="h", intro="i"))
+        self.assertEqual(EmailLog.objects.get().backend, "console")
+        self.assertIn("only PRINTED", logs.output[0])
