@@ -19,6 +19,7 @@ import NotFoundPage     from "./pages/NotFoundPage";
 import ApplicantDashboard from "./pages/ApplicantDashboard";
 import OfficerDesk        from "./pages/officer/OfficerDesk";
 import OfficerRequestDetail from "./pages/officer/OfficerRequestDetail";
+import ManageUsers        from "./pages/admin/ManageUsers";
 
 const STAFF = ["officer", "admin"];
 
@@ -62,6 +63,11 @@ function App() {
             } />
             <Route path="/officer/requests/:id" element={
               <ProtectedRoute roles={STAFF}><OfficerRequestDetail /></ProtectedRoute>
+            } />
+
+            {/* Administrators */}
+            <Route path="/manage/users" element={
+              <ProtectedRoute roles={["admin"]}><ManageUsers /></ProtectedRoute>
             } />
 
             <Route path="*" element={<NotFoundPage />} />

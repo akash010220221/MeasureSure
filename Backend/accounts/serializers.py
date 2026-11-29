@@ -87,11 +87,12 @@ class UserProfileSerializer(serializers.ModelSerializer):
 
 class AdminUserSerializer(serializers.ModelSerializer):
     """
-    Used by Admin endpoints to list / manage users.
-    Exposes the role field as writable so an admin can promote users.
+    Admin user management. Only `role` and `is_active` can be changed here;
+    identity fields and Django-admin access (is_staff) stay read-only.
     """
 
-    role_display = serializers.CharField(source="get_role_display", read_only=True)
+    role_display  = serializers.CharField(source="get_role_display", read_only=True)
+    open_assigned = serializers.SerializerMethodField()
 
     class Meta:
         model  = User
@@ -100,9 +101,50 @@ class AdminUserSerializer(serializers.ModelSerializer):
             "first_name", "last_name",
             "phone", "organization",
             "role", "role_display",
-            "is_active", "is_staff", "date_joined",
+            "is_active", "is_staff", "date_joined", "last_login",
+            "open_assigned",
         ]
-        read_only_fields = ["id", "date_joined"]
+        read_only_fields = [
+            "id", "email", "username", "first_name", "last_name", "phone", "organization",
+            "is_staff", "date_joined", "last_login",
+        ]
+
+    def get_open_assigned(self, obj):
+        """Open verification requests this user is currently handling."""
+        annotated = getattr(obj, "open_assigned_count", None)  # set by the list view
+        if annotated is not None:
+            return annotated
+        from applications.models import VerificationRequest
+
+        return obj.assigned_requests.filter(status__in=VerificationRequest.OPEN_STATUSES).count()
+
+    def validate(self, attrs):
+        user = self.instance
+        acting = self.context["request"].user
+        if user is None:
+            return attrs
+
+        new_role   = attrs.get("role", user.role)
+        new_active = attrs.get("is_active", user.is_active)
+
+        if user.pk == acting.pk and (new_role != user.role or not new_active):
+            raise serializers.ValidationError(
+                {"detail": "You cannot change your own role or deactivate your own account."}
+            )
+
+        leaving_officer_duty = user.role == User.Role.OFFICER and (
+            new_role != User.Role.OFFICER or not new_active
+        )
+        if leaving_officer_duty:
+            open_count = User.objects.get(pk=user.pk).assigned_requests.filter(
+                status__in=["submitted", "under_review", "inspection_scheduled"]
+            ).count()
+            if open_count:
+                raise serializers.ValidationError({
+                    "detail": f"{user.get_full_name() or user.email} still has {open_count} open "
+                              f"request(s). Reassign them to another officer first.",
+                })
+        return attrs
 
 
 class OfficerSerializer(serializers.ModelSerializer):

@@ -11,7 +11,23 @@ def _make_set_role_action(role):
     def action(modeladmin, request, queryset):
         # Never let an admin change their own role here (avoids locking yourself out)
         skipped_self = queryset.filter(pk=request.user.pk).exists()
-        updated = queryset.exclude(pk=request.user.pk).update(role=role)
+        queryset = queryset.exclude(pk=request.user.pk)
+
+        # Officers still handling open requests keep their role until reassigned
+        if role != User.Role.OFFICER:
+            busy = queryset.filter(
+                role=User.Role.OFFICER,
+                assigned_requests__status__in=["submitted", "under_review", "inspection_scheduled"],
+            ).distinct()
+            for officer in busy:
+                modeladmin.message_user(
+                    request,
+                    f"{officer.email} was skipped — reassign their open requests first.",
+                    messages.WARNING,
+                )
+            queryset = queryset.exclude(pk__in=busy.values("pk"))
+
+        updated = queryset.update(role=role)
         modeladmin.message_user(
             request, f"{updated} user(s) set to {User.Role(role).label}.", messages.SUCCESS
         )

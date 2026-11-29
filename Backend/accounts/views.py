@@ -108,19 +108,38 @@ class ProfileView(generics.RetrieveUpdateAPIView):
 
 class AdminUserListView(generics.ListAPIView):
     """
-    GET /api/auth/users/
-    Admin-only: list all users with their roles.
+    GET /api/auth/users/?role=officer&search=ravi
+    Admin-only: list users with their roles (newest first).
     """
-    queryset           = User.objects.all().order_by("date_joined")
     serializer_class   = AdminUserSerializer
     permission_classes = [IsAuthenticated, IsAdminRole]
+
+    def get_queryset(self):
+        from applications.models import VerificationRequest
+
+        qs = User.objects.annotate(open_assigned_count=Count(
+            "assigned_requests",
+            filter=Q(assigned_requests__status__in=list(VerificationRequest.OPEN_STATUSES)),
+        )).order_by("-date_joined")
+        role = self.request.query_params.get("role")
+        if role in User.Role.values:
+            qs = qs.filter(role=role)
+        search = (self.request.query_params.get("search") or "").strip()
+        if search:
+            qs = qs.filter(
+                Q(email__icontains=search) | Q(username__icontains=search)
+                | Q(first_name__icontains=search) | Q(last_name__icontains=search)
+                | Q(organization__icontains=search)
+            )
+        return qs
 
 
 class AdminUserDetailView(generics.RetrieveUpdateAPIView):
     """
     GET   /api/auth/users/<pk>/   → view any user (admin only)
-    PATCH /api/auth/users/<pk>/   → update role, is_active, etc.
+    PATCH /api/auth/users/<pk>/   → update role and/or is_active only
     """
+    http_method_names  = ["get", "patch", "head", "options"]
     queryset           = User.objects.all()
     serializer_class   = AdminUserSerializer
     permission_classes = [IsAuthenticated, IsAdminRole]
