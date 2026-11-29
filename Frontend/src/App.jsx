@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Outlet } from "react-router-dom";
 
 import { AuthProvider } from "./context/AuthContext";
@@ -20,6 +21,8 @@ import ApplicantDashboard from "./pages/ApplicantDashboard";
 import OfficerDesk        from "./pages/officer/OfficerDesk";
 import OfficerRequestDetail from "./pages/officer/OfficerRequestDetail";
 import ManageUsers        from "./pages/admin/ManageUsers";
+// Charts library is large and staff-only: load it only when the page is opened
+const AnalyticsPage = lazy(() => import("./pages/staff/AnalyticsPage"));
 import VerifyCertificate  from "./pages/VerifyCertificate";
 import ProfilePage        from "./pages/ProfilePage";
 import ForgotPasswordPage from "./pages/auth/ForgotPasswordPage";
@@ -76,6 +79,14 @@ function App() {
             } />
             <Route path="/officer/requests/:id" element={
               <ProtectedRoute roles={STAFF}><OfficerRequestDetail /></ProtectedRoute>
+            } />
+
+            <Route path="/analytics" element={
+              <ProtectedRoute roles={STAFF}>
+                <Suspense fallback={<p className="p-10 text-center text-gray-500">Loading analytics…</p>}>
+                  <AnalyticsPage />
+                </Suspense>
+              </ProtectedRoute>
             } />
 
             {/* Administrators */}

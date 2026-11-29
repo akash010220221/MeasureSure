@@ -62,6 +62,7 @@ INSTALLED_APPS = [
     "inspections",
     "certificates",
     "notifications",
+    "reports",
 ]
 
 MIDDLEWARE = [
@@ -173,6 +174,8 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": (
         "rest_framework.permissions.IsAuthenticated",
     ),
+    # Lists page only when ?page= is given (see config/pagination.py)
+    "DEFAULT_PAGINATION_CLASS": "config.pagination.OptionalPageNumberPagination",
     # Used by ScopedRateThrottle on the public certificate-verification endpoint
     "DEFAULT_THROTTLE_RATES": {
         "certificate_verify": os.getenv("CERTIFICATE_VERIFY_RATE", "30/min"),

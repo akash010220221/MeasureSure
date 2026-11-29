@@ -173,21 +173,37 @@ class AdminUserListView(generics.ListAPIView):
     def get_queryset(self):
         from applications.models import VerificationRequest
 
-        qs = User.objects.annotate(open_assigned_count=Count(
+        qs = _search_users(self.request, User.objects.all()).annotate(open_assigned_count=Count(
             "assigned_requests",
             filter=Q(assigned_requests__status__in=list(VerificationRequest.OPEN_STATUSES)),
         )).order_by("-date_joined")
         role = self.request.query_params.get("role")
         if role in User.Role.values:
             qs = qs.filter(role=role)
-        search = (self.request.query_params.get("search") or "").strip()
-        if search:
-            qs = qs.filter(
-                Q(email__icontains=search) | Q(username__icontains=search)
-                | Q(first_name__icontains=search) | Q(last_name__icontains=search)
-                | Q(organization__icontains=search)
-            )
         return qs
+
+
+def _search_users(request, qs):
+    search = (request.query_params.get("search") or "").strip()
+    if search:
+        qs = qs.filter(
+            Q(email__icontains=search) | Q(username__icontains=search)
+            | Q(first_name__icontains=search) | Q(last_name__icontains=search)
+            | Q(organization__icontains=search)
+        )
+    return qs
+
+
+class AdminUserCountsView(APIView):
+    """GET /api/auth/users/counts/?search=  → {"all": n, "applicant": n, "officer": n, "admin": n}"""
+
+    permission_classes = [IsAuthenticated, IsAdminRole]
+
+    def get(self, request):
+        qs = _search_users(request, User.objects.all())
+        by_role = dict(qs.order_by().values_list("role").annotate(n=Count("id")))
+        return Response({"all": sum(by_role.values()),
+                         **{r: by_role.get(r, 0) for r in User.Role.values}})
 
 
 class AdminUserDetailView(generics.RetrieveUpdateAPIView):

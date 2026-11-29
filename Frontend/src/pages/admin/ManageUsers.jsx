@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Search, Loader2, AlertCircle, CheckCircle2, Save, Users } from "lucide-react";
 import api, { parseApiError } from "../../api";
 import { useAuth } from "../../context/AuthContext";
+import Pager from "../../components/Pager";
 
 const ROLES = [
   { value: "applicant", label: "Applicant" },
@@ -114,35 +115,41 @@ function UserRow({ u, isSelf, onSaved }) {
 
 export default function ManageUsers() {
   const { user } = useAuth();
-  const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");   // debounced query sent to the API
+  const [page, setPage] = useState(1);
+  const [list, setList] = useState({ key: null, data: null, error: "" });
+  const [counts, setCounts] = useState({});
+  const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
-    api
-      .get("auth/users/")
-      .then(({ data }) => setUsers(data))
-      .catch((err) => setError(parseApiError(err).message))
-      .finally(() => setLoading(false));
-  }, []);
+    const t = setTimeout(() => { setSearch(query.trim()); setPage(1); }, 350);
+    return () => clearTimeout(t);
+  }, [query]);
 
-  const counts = useMemo(() => {
-    const c = { all: users.length };
-    for (const r of ROLES) c[r.value] = users.filter((u) => u.role === r.value).length;
-    return c;
-  }, [users]);
+  const key = JSON.stringify([roleFilter, search, page, refresh]);
+  useEffect(() => {
+    let cancelled = false;
+    const params = { page, page_size: 25, ...(search && { search }),
+      ...(roleFilter !== "all" && { role: roleFilter }) };
+    api.get("auth/users/", { params })
+      .then(({ data }) => !cancelled && setList({ key, data, error: "" }))
+      .catch((err) => !cancelled && setList({ key, data: null, error: parseApiError(err).message }));
+    api.get("auth/users/counts/", { params: search ? { search } : {} })
+      .then(({ data }) => !cancelled && setCounts(data))
+      .catch(() => {});
+    return () => { cancelled = true; };
+    // params are derived from the values in key
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
 
-  const q = query.trim().toLowerCase();
-  const visible = users.filter((u) =>
-    (roleFilter === "all" || u.role === roleFilter) &&
-    (!q || [u.email, u.username, u.first_name, u.last_name, u.organization]
-      .some((v) => v?.toLowerCase().includes(q)))
-  );
+  const loading = list.key !== key && !list.data;
+  const error = list.error;
+  const visible = list.data?.results || [];
 
-  const replaceUser = (updated) =>
-    setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+  // A saved row may have changed role: refresh the page and the counts
+  const replaceUser = () => setRefresh((n) => n + 1);
 
   return (
     <div className="bg-gray-50 px-4 py-10">
@@ -161,7 +168,7 @@ export default function ManageUsers() {
           <div role="tablist" className="flex flex-wrap gap-2">
             {ROLE_FILTERS.map((f) => (
               <button key={f.value} role="tab" aria-selected={roleFilter === f.value}
-                onClick={() => setRoleFilter(f.value)}
+                onClick={() => { setRoleFilter(f.value); setPage(1); }}
                 className={`rounded-lg border px-3 py-1.5 text-sm font-medium
                   ${roleFilter === f.value
                     ? "border-[#1a3a6b] bg-[#1a3a6b] text-white"
@@ -208,6 +215,8 @@ export default function ManageUsers() {
                   ))}
                 </tbody>
               </table>
+              <Pager page={list.data.page} totalPages={list.data.total_pages} count={list.data.count}
+                onPage={setPage} label="users" />
             </div>
           )}
         </section>

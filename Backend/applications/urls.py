@@ -4,6 +4,7 @@ from . import views
 
 urlpatterns = [
     path("verification-requests/",          views.VerificationRequestList.as_view(),   name="vr-list"),
+    path("verification-requests/counts/",   views.VerificationRequestCounts.as_view(), name="vr-counts"),
     path("verification-requests/<int:pk>/", views.VerificationRequestDetail.as_view(), name="vr-detail"),
     path("verification-requests/<int:pk>/transition/",
          views.VerificationRequestTransition.as_view(), name="vr-transition"),

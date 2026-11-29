@@ -7,6 +7,7 @@ import StatusBadge from "../components/StatusBadge";
 import StatusTimeline from "../components/StatusTimeline";
 import InspectionPanel from "../components/InspectionPanel";
 import CertificateCard from "../components/CertificateCard";
+import Pager from "../components/Pager";
 import DocumentsPanel from "../components/DocumentsPanel";
 import FeePanel from "../components/FeePanel";
 import WithdrawPanel from "../components/WithdrawPanel";
@@ -22,9 +23,11 @@ export default function TrackStatus() {
 
   const [requestId, setRequestId] = useState(activeId ? `VR-${activeId}` : "");
   const [lookup, setLookup] = useState({ id: "", data: null, error: "" });
-  const [requests, setRequests] = useState([]);
-  const [listError, setListError] = useState("");
-  const [listLoading, setListLoading] = useState(true);
+  const [listPage, setListPage] = useState(1);
+  const [list, setList] = useState({ page: null, data: null, error: "" });
+  const requests = list.data?.results || [];
+  const listError = list.error;
+  const listLoading = list.page !== listPage && !list.data;
 
   const isCurrent = activeId && lookup.id === activeId;
   const result = isCurrent ? lookup.data : null;
@@ -33,12 +36,13 @@ export default function TrackStatus() {
 
   // Applicants get only their own requests; officers/admins get all (enforced by the API)
   useEffect(() => {
+    let cancelled = false;
     api
-      .get("verification-requests/")
-      .then(({ data }) => setRequests(data))
-      .catch((err) => setListError(parseApiError(err).message))
-      .finally(() => setListLoading(false));
-  }, []);
+      .get("verification-requests/", { params: { page: listPage, page_size: 10 } })
+      .then(({ data }) => !cancelled && setList({ page: listPage, data, error: "" }))
+      .catch((err) => !cancelled && setList({ page: listPage, data: null, error: parseApiError(err).message }));
+    return () => { cancelled = true; };
+  }, [listPage]);
 
   // Load the request named in the URL
   useEffect(() => {
@@ -60,7 +64,10 @@ export default function TrackStatus() {
   // After an action (withdraw, payment, upload) show the updated request and list row
   const replaceResult = (data) => {
     setLookup({ id: String(data.id), data, error: "" });
-    setRequests((prev) => prev.map((r) => (r.id === data.id ? { ...r, ...data } : r)));
+    setList((prev) => prev.data ? {
+      ...prev,
+      data: { ...prev.data, results: prev.data.results.map((r) => (r.id === data.id ? { ...r, ...data } : r)) },
+    } : prev);
   };
   const reloadResult = () =>
     api.get(`verification-requests/${encodeURIComponent(activeId)}/`).then(({ data }) => replaceResult(data));
@@ -264,6 +271,8 @@ export default function TrackStatus() {
                   ))}
                 </tbody>
               </table>
+              <Pager page={list.data.page} totalPages={list.data.total_pages} count={list.data.count}
+                onPage={setListPage} label="requests" />
             </div>
           )}
         </div>

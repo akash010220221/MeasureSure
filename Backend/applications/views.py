@@ -1,5 +1,6 @@
 from django.db import transaction
 from django.http import FileResponse
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
 from rest_framework.exceptions import NotFound, PermissionDenied
@@ -48,10 +49,34 @@ def requests_visible_to(user):
     return qs.filter(applicant=user)
 
 
+def filter_requests(request, qs):
+    """Shared filters for the request list and its counts: ?assigned= and ?search=."""
+    assigned = request.query_params.get("assigned")
+    if assigned == "me":
+        qs = qs.filter(assigned_officer=request.user)
+    elif assigned == "unassigned":
+        qs = qs.filter(assigned_officer__isnull=True)
+    elif assigned and assigned.isdigit():
+        qs = qs.filter(assigned_officer_id=int(assigned))
+
+    search = (request.query_params.get("search") or "").strip()
+    if search:
+        ref = search.upper().removeprefix("VR-")
+        q = (Q(instrument__serial_number__icontains=search) | Q(instrument__name__icontains=search)
+             | Q(applicant__email__icontains=search) | Q(applicant__first_name__icontains=search)
+             | Q(applicant__last_name__icontains=search)
+             | Q(applicant__organization__icontains=search))
+        if ref.isdigit():
+            q |= Q(pk=int(ref))
+        qs = qs.filter(q)
+    return qs
+
+
 class VerificationRequestList(generics.ListAPIView):
     """GET /api/verification-requests/
        Applicants: their own requests. Officers/admins: all requests.
-       Optional filters: ?status=submitted  ?assigned=me|unassigned|<officer id> (staff)"""
+       Filters: ?status=a,b  ?assigned=me|unassigned|<officer id>  ?search=text
+       Paging:  ?page=N&page_size=M (otherwise the full list)"""
 
     serializer_class = VerificationRequestSerializer
     permission_classes = [IsAuthenticated]
@@ -61,14 +86,29 @@ class VerificationRequestList(generics.ListAPIView):
         status_filter = self.request.query_params.get("status")
         if status_filter:
             qs = qs.filter(status__in=status_filter.split(","))
-        assigned = self.request.query_params.get("assigned")
-        if assigned == "me":
-            qs = qs.filter(assigned_officer=self.request.user)
-        elif assigned == "unassigned":
-            qs = qs.filter(assigned_officer__isnull=True)
-        elif assigned and assigned.isdigit():
-            qs = qs.filter(assigned_officer_id=int(assigned))
+        qs = filter_requests(self.request, qs)
+        # Open queues are first come, first served; ?ordering=oldest flips the default
+        if self.request.query_params.get("ordering") == "oldest":
+            qs = qs.order_by("created_at", "id")
         return qs
+
+
+class VerificationRequestCounts(APIView):
+    """GET /api/verification-requests/counts/?assigned=&search=
+       → {"by_status": {status: n}, "payments_to_confirm": n, "total": n}"""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        qs = filter_requests(request, requests_visible_to(request.user))
+        by_status = dict(qs.order_by().values_list("status").annotate(n=Count("id")))
+        return Response({
+            "by_status": {s: by_status.get(s, 0) for s in VerificationRequest.Status.values},
+            "payments_to_confirm": qs.filter(
+                status__in=VerificationRequest.OPEN_STATUSES,
+                fee_status=VerificationRequest.FeeStatus.SUBMITTED).count(),
+            "total": sum(by_status.values()),
+        })
 
 
 class VerificationRequestDetail(generics.RetrieveAPIView):

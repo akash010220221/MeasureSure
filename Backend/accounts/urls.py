@@ -27,5 +27,6 @@ urlpatterns = [
 
     # Admin user management
     path("users/",         views.AdminUserListView.as_view(),       name="admin-user-list"),
+    path("users/counts/",  views.AdminUserCountsView.as_view(),     name="admin-user-counts"),
     path("users/<int:pk>/", views.AdminUserDetailView.as_view(),    name="admin-user-detail"),
 ]

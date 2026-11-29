@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Inbox, ClipboardList, CalendarClock, Archive, Loader2, AlertCircle } from "lucide-react";
+import { Inbox, ClipboardList, CalendarClock, Archive, Loader2, AlertCircle, Search } from "lucide-react";
 import api, { parseApiError } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import StatusBadge from "../../components/StatusBadge";
+import Pager from "../../components/Pager";
+
+const PAGE_SIZE = 20;
 
 const TABS = [
   { key: "new",       label: "New",                  statuses: ["submitted"],            icon: Inbox },
@@ -15,38 +18,53 @@ const TABS = [
 export default function OfficerDesk() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [requests, setRequests] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [tab, setTab] = useState("new");
   // "all" | "me" | "unassigned" | "<officer id>"
   const [owner, setOwner] = useState(user.role === "officer" ? "me" : "all");
   const [officers, setOfficers] = useState([]);
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");   // debounced query sent to the API
+  const [page, setPage] = useState(1);
+  const [list, setList] = useState({ key: null, data: null, error: "" });
+  const [counts, setCounts] = useState({});
 
+  // Officer list only feeds the filter; the desk still works without it
   useEffect(() => {
-    api
-      .get("verification-requests/")
-      .then(({ data }) => setRequests(data))
-      .catch((err) => setError(parseApiError(err).message))
-      .finally(() => setLoading(false));
-    // Officer list only feeds the filter; the desk still works without it
     api.get("auth/officers/").then(({ data }) => setOfficers(data)).catch(() => {});
   }, []);
 
-  const scoped = useMemo(() => {
-    if (owner === "all") return requests;
-    if (owner === "unassigned") return requests.filter((r) => !r.assigned_officer);
-    const officerId = owner === "me" ? user.id : Number(owner);
-    return requests.filter((r) => r.assigned_officer === officerId);
-  }, [requests, owner, user.id]);
-  const counts = Object.fromEntries(
-    TABS.map((t) => [t.key, scoped.filter((r) => t.statuses.includes(r.status)).length])
-  );
+  // Wait until typing pauses before searching
+  useEffect(() => {
+    const t = setTimeout(() => { setSearch(query.trim()); setPage(1); }, 350);
+    return () => clearTimeout(t);
+  }, [query]);
+
   const active = TABS.find((t) => t.key === tab);
-  // Oldest first for open queues (first come, first served); newest first for closed
-  const rows = scoped
-    .filter((r) => active.statuses.includes(r.status))
-    .sort((a, b) => (tab === "closed" ? -1 : 1) * (new Date(a.created_at) - new Date(b.created_at)));
+  const filters = { ...(owner !== "all" && { assigned: owner }), ...(search && { search }) };
+  const key = JSON.stringify([tab, owner, search, page]);
+
+  // One page of the active tab (server-side). Open queues oldest first; closed newest first.
+  useEffect(() => {
+    let cancelled = false;
+    api.get("verification-requests/", { params: {
+      ...filters, status: active.statuses.join(","), page, page_size: PAGE_SIZE,
+      ...(tab !== "closed" && { ordering: "oldest" }),
+    } })
+      .then(({ data }) => !cancelled && setList({ key, data, error: "" }))
+      .catch((err) => !cancelled && setList({ key, data: null, error: parseApiError(err).message }));
+    api.get("verification-requests/counts/", { params: filters })
+      .then(({ data }) => !cancelled && setCounts(data.by_status))
+      .catch(() => {});
+    return () => { cancelled = true; };
+    // filters/active are derived from these values
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  const loading = list.key !== key;
+  const error = list.error;
+  const rows = list.data?.results || [];
+  const tabCount = (t) => t.statuses.reduce((n, st) => n + (counts[st] || 0), 0);
+  const chooseTab = (k) => { setTab(k); setPage(1); };
 
   return (
     <div className="bg-gray-50 px-4 py-10">
@@ -60,7 +78,7 @@ export default function OfficerDesk() {
           </div>
           <div className="flex items-center gap-2 text-sm text-gray-700">
             <label htmlFor="owner-filter">Show:</label>
-            <select id="owner-filter" value={owner} onChange={(e) => setOwner(e.target.value)}
+            <select id="owner-filter" value={owner} onChange={(e) => { setOwner(e.target.value); setPage(1); }}
               className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm
                          focus:border-[#1a3a6b] focus:outline-none focus:ring-2 focus:ring-[#1a3a6b]/20">
               <option value="all">All requests</option>
@@ -79,10 +97,17 @@ export default function OfficerDesk() {
           </div>
         </div>
 
+        <div className="relative max-w-md">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search requests"
+            placeholder="Search VR-12, serial no., applicant name or email"
+            className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm focus:border-[#1a3a6b] focus:outline-none focus:ring-2 focus:ring-[#1a3a6b]/20" />
+        </div>
+
         {/* Tabs */}
         <div role="tablist" className="flex flex-wrap gap-2">
           {TABS.map(({ key, label, icon: Icon }) => (
-            <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
+            <button key={key} role="tab" aria-selected={tab === key} onClick={() => chooseTab(key)}
               className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium
                 ${tab === key
                   ? "border-[#1a3a6b] bg-[#1a3a6b] text-white"
@@ -91,14 +116,14 @@ export default function OfficerDesk() {
               {label}
               <span className={`rounded-full px-2 text-xs tabular-nums
                 ${tab === key ? "bg-white/20" : "bg-gray-100 text-gray-600"}`}>
-                {counts[key]}
+                {tabCount(TABS.find((t) => t.key === key))}
               </span>
             </button>
           ))}
         </div>
 
         <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow">
-          {loading ? (
+          {loading && !list.data ? (
             <div className="flex items-center gap-2 text-gray-400">
               <Loader2 size={18} className="animate-spin" /> Loading…
             </div>
@@ -107,9 +132,11 @@ export default function OfficerDesk() {
               <AlertCircle size={18} className="mt-0.5 shrink-0" /> {error}
             </div>
           ) : rows.length === 0 ? (
-            <p className="py-6 text-center text-sm text-gray-400">Nothing in this queue.</p>
+            <p className="py-6 text-center text-sm text-gray-400">
+              {search ? "No requests match your search." : "Nothing in this queue."}
+            </p>
           ) : (
-            <div className="overflow-x-auto">
+            <div className={`overflow-x-auto ${loading ? "opacity-60" : ""}`}>
               <table className="w-full min-w-[720px] text-left text-sm">
                 <thead>
                   <tr className="border-b text-xs uppercase text-gray-400">
@@ -159,6 +186,8 @@ export default function OfficerDesk() {
                   ))}
                 </tbody>
               </table>
+              <Pager page={list.data.page} totalPages={list.data.total_pages} count={list.data.count}
+                onPage={setPage} label="requests" />
             </div>
           )}
         </section>

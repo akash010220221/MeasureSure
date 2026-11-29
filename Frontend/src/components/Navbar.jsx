@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Scale, Menu, X, LogIn, LogOut, UserPlus, Home,
-  Info, Wrench, Phone, FileText, Search, UserCircle, LayoutDashboard, Users
+  Info, Wrench, Phone, FileText, Search, UserCircle, LayoutDashboard, Users, BarChart3
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
@@ -23,11 +23,12 @@ export default function Navbar() {
     : isApplicant
       ? { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard }
       : { label: "Officer Desk", to: "/officer", icon: LayoutDashboard };
-  const usersLink = user?.role === "admin"
-    ? [{ label: "Manage Users", to: "/manage/users", icon: Users }]
-    : [];
+  const staffLinks = [
+    ...(user && !isApplicant ? [{ label: "Analytics", to: "/analytics", icon: BarChart3 }] : []),
+    ...(user?.role === "admin" ? [{ label: "Manage Users", to: "/manage/users", icon: Users }] : []),
+  ];
   const navLinks = homeLink
-    ? [NAV_LINKS[0], homeLink, ...usersLink, ...NAV_LINKS.slice(1)]
+    ? [NAV_LINKS[0], homeLink, ...staffLinks, ...NAV_LINKS.slice(1)]
     : NAV_LINKS;
   // Staff work from the Officer Desk; applicants track their own requests
   const trackLink = isApplicant
