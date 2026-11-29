@@ -80,15 +80,29 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "first_name", "last_name",
             "phone", "organization",
             "role", "role_display",
-            "is_active", "date_joined",
+            "is_active", "email_verified", "date_joined",
         ]
-        read_only_fields = ["id", "email", "role", "role_display", "is_active", "date_joined"]
+        read_only_fields = ["id", "email", "role", "role_display", "is_active",
+                            "email_verified", "date_joined"]
+
+    def validate_username(self, value):
+        taken = User.objects.filter(username__iexact=value).exclude(pk=self.instance.pk).exists()
+        if taken:
+            raise serializers.ValidationError("This username is already taken.")
+        return value
+
+    def validate_phone(self, value):
+        value = value.strip()
+        digits = [c for c in value if c.isdigit()]
+        if value and (len(digits) < 10 or any(c not in "0123456789+- ()" for c in value)):
+            raise serializers.ValidationError("Enter a valid phone number, e.g. +91 98765 43210.")
+        return value
 
 
 class AdminUserSerializer(serializers.ModelSerializer):
     """
-    Admin user management. Only `role` and `is_active` can be changed here;
-    identity fields and Django-admin access (is_staff) stay read-only.
+    Admin user management. Only `role`, `is_active` and `email_verified` can be
+    changed here; identity fields and Django-admin access (is_staff) stay read-only.
     """
 
     role_display  = serializers.CharField(source="get_role_display", read_only=True)
@@ -101,7 +115,7 @@ class AdminUserSerializer(serializers.ModelSerializer):
             "first_name", "last_name",
             "phone", "organization",
             "role", "role_display",
-            "is_active", "is_staff", "date_joined", "last_login",
+            "is_active", "email_verified", "is_staff", "date_joined", "last_login",
             "open_assigned",
         ]
         read_only_fields = [
@@ -160,3 +174,49 @@ class OfficerSerializer(serializers.ModelSerializer):
 
     def get_name(self, obj):
         return obj.get_full_name() or obj.username
+
+
+
+def _check_new_password(password, password2, user, field="password"):
+    if password != password2:
+        raise serializers.ValidationError({f"{field}2": "Passwords do not match."})
+    try:
+        validate_password(password, user=user)
+    except DjangoValidationError as exc:
+        raise serializers.ValidationError({field: list(exc.messages)})
+
+
+class EmailOnlySerializer(serializers.Serializer):
+    """Body for password-reset request and resend-verification."""
+
+    email = serializers.EmailField()
+
+    def validate_email(self, value):
+        return value.strip().lower()
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    uid       = serializers.CharField()
+    token     = serializers.CharField()
+    password  = serializers.CharField(write_only=True)
+    password2 = serializers.CharField(write_only=True)
+
+
+class VerifyEmailSerializer(serializers.Serializer):
+    token = serializers.CharField()
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    current_password = serializers.CharField(write_only=True)
+    new_password     = serializers.CharField(write_only=True)
+    new_password2    = serializers.CharField(write_only=True)
+
+    def validate(self, attrs):
+        user = self.context["request"].user
+        if not user.check_password(attrs["current_password"]):
+            raise serializers.ValidationError({"current_password": "Your current password is incorrect."})
+        if attrs["new_password"] == attrs["current_password"]:
+            raise serializers.ValidationError(
+                {"new_password": "The new password must be different from the current one."})
+        _check_new_password(attrs["new_password"], attrs["new_password2"], user, field="new_password")
+        return attrs

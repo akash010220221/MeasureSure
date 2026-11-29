@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { parseApiError } from "../../api";
 import { homePathFor } from "../../constants/roles";
+import ResendVerification from "../../components/auth/ResendVerification";
 
 const inputClass =
   "w-full rounded-lg border border-gray-300 px-4 py-2.5 text-gray-800 " +
@@ -15,12 +16,14 @@ export default function LoginPage() {
   const location = useLocation();
   // Back to the page that sent us here, else the role's home page
   const fromPath = location.state?.from;
-  const justRegistered = location.state?.registered;
+  // Success message passed by another page (e.g. after a password reset)
+  const notice = location.state?.notice;
 
   const [form, setForm] = useState({ email: location.state?.email || "", password: "" });
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [errorCode, setErrorCode] = useState("");
 
   if (user) return <Navigate to={fromPath || homePathFor(user)} replace />;
 
@@ -29,16 +32,21 @@ export default function LoginPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setErrorCode("");
     setLoading(true);
     try {
       const loggedIn = await login(form.email.trim(), form.password);
       navigate(fromPath || homePathFor(loggedIn), { replace: true });
     } catch (err) {
       const status = err.response?.status;
+      const code = err.response?.data?.code || "";
+      setErrorCode(code);
       setError(
         status === 401
           ? "Incorrect email or password."
-          : parseApiError(err).message
+          : status === 429 && !code
+            ? "Too many sign-in attempts from this network. Please wait a minute and try again."
+            : parseApiError(err).message   // email_not_verified / locked carry their own text
       );
     } finally {
       setLoading(false);
@@ -62,17 +70,27 @@ export default function LoginPage() {
 
         {/* Form card */}
         <div className="rounded-2xl bg-white p-8 shadow-lg border border-gray-100">
-          {justRegistered && !error && (
-            <div className="mb-5 flex items-start gap-2 rounded-lg bg-green-50 p-3 text-sm text-green-700">
+          {notice && !error && (
+            <div role="status" className="mb-5 flex items-start gap-2 rounded-lg bg-green-50 p-3 text-sm text-green-700">
               <CheckCircle size={18} className="mt-0.5 shrink-0" />
-              <span>Account created successfully. Please sign in.</span>
+              <span>{notice}</span>
             </div>
           )}
           {error && (
             <div role="alert"
-              className="mb-5 flex items-start gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-              <AlertCircle size={18} className="mt-0.5 shrink-0" />
-              <span>{error}</span>
+              className="mb-5 space-y-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+              <div className="flex items-start gap-2">
+                <AlertCircle size={18} className="mt-0.5 shrink-0" />
+                <span>{error}</span>
+              </div>
+              {errorCode === "email_not_verified" && (
+                <ResendVerification email={form.email.trim()} />
+              )}
+              {errorCode === "locked" && (
+                <Link to="/forgot-password" className="inline-block font-semibold underline">
+                  Reset your password
+                </Link>
+              )}
             </div>
           )}
 

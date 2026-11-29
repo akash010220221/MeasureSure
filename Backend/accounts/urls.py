@@ -10,6 +10,15 @@ urlpatterns = [
     path("token/refresh/", TokenRefreshView.as_view(),    name="auth-token-refresh"),
     path("logout/",        views.LogoutView.as_view(),    name="auth-logout"),
 
+    # Email verification
+    path("verify-email/",        views.VerifyEmailView.as_view(),        name="auth-verify-email"),
+    path("verify-email/resend/", views.ResendVerificationView.as_view(), name="auth-verify-email-resend"),
+
+    # Forgot / change password
+    path("password-reset/",         views.PasswordResetRequestView.as_view(), name="auth-password-reset"),
+    path("password-reset/confirm/", views.PasswordResetConfirmView.as_view(), name="auth-password-reset-confirm"),
+    path("change-password/",        views.ChangePasswordView.as_view(),       name="auth-change-password"),
+
     # Authenticated user profile
     path("profile/",       views.ProfileView.as_view(),   name="auth-profile"),
 

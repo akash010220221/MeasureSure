@@ -1,62 +1,118 @@
-from django.contrib.auth import get_user_model
+from django.conf import settings
+from django.contrib.auth import authenticate, get_user_model
+from django.contrib.auth.models import update_last_login
+from django.db import transaction
 from django.db.models import Count, Q
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
-from rest_framework_simplejwt.views import TokenObtainPairView
 
-from .serializers import AdminUserSerializer, OfficerSerializer, RegisterSerializer, UserProfileSerializer
+from . import security
+from .emails import send_password_changed_email, send_password_reset_email, send_verification_email
 from .permissions import IsAdminRole, IsOfficerOrAdmin
+from .serializers import (
+    AdminUserSerializer,
+    ChangePasswordSerializer,
+    EmailOnlySerializer,
+    OfficerSerializer,
+    PasswordResetConfirmSerializer,
+    RegisterSerializer,
+    UserProfileSerializer,
+    VerifyEmailSerializer,
+    _check_new_password,
+)
 
 User = get_user_model()
+
+
+def _tokens_for(user):
+    refresh = RefreshToken.for_user(user)
+    return {"refresh": str(refresh), "access": str(refresh.access_token)}
+
+
+class _PublicAuthView(APIView):
+    """Unauthenticated endpoint: a stale token in the header must not cause a 401."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
 
 
 class RegisterView(generics.CreateAPIView):
     """
     POST /api/auth/register/
-    Public endpoint. Always creates an Applicant account.
-    Returns the new user profile (no tokens — user must login separately).
+    Public endpoint. Always creates an Applicant account and emails a
+    verification link; the user can sign in after verifying.
     """
     queryset            = User.objects.none()
     serializer_class    = RegisterSerializer
+    authentication_classes = []
     permission_classes  = [AllowAny]
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = serializer.save()
+        with transaction.atomic():
+            user = serializer.save()
+            send_verification_email(user)
         return Response(
             {
-                "message": "Account created successfully. Please log in.",
+                "message": "Account created. We have sent a verification link to your email - "
+                           "please verify it before signing in.",
                 "user": UserProfileSerializer(user).data,
             },
             status=status.HTTP_201_CREATED,
         )
 
 
-class LoginView(TokenObtainPairView):
+class LoginView(_PublicAuthView):
     """
-    POST /api/auth/login/
-    Accepts { email, password }.
-    Returns { access, refresh, user }.
-    Extends SimpleJWT's TokenObtainPairView to add user profile to response.
+    POST /api/auth/login/   { email, password }  ->  { access, refresh, user }
+
+    - 401 wrong email/password
+    - 403 {"code": "email_not_verified"} right password but email not verified yet
+    - 429 {"code": "locked"} too many wrong passwords for this email recently
+    Also rate-limited per IP address.
     """
-    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
 
-    def post(self, request, *args, **kwargs):
-        # Emails are stored lowercase, so normalise before authenticating
-        data = request.data.copy()
-        if isinstance(data.get("email"), str):
-            data["email"] = data["email"].strip().lower()
+    def post(self, request):
+        email = str(request.data.get("email", "")).strip().lower()
+        password = str(request.data.get("password", ""))
+        if not email or not password:
+            return Response({"detail": "Enter your email and password."},
+                            status=status.HTTP_400_BAD_REQUEST)
 
-        serializer = self.get_serializer(data=data)
-        serializer.is_valid(raise_exception=True)
-        payload = dict(serializer.validated_data)
-        payload["user"] = UserProfileSerializer(serializer.user).data
-        return Response(payload, status=status.HTTP_200_OK)
+        if security.is_login_locked(email):
+            return Response(
+                {"detail": f"Too many failed sign-in attempts. Try again in "
+                           f"{settings.LOGIN_LOCKOUT_MINUTES} minutes, or reset your password.",
+                 "code": "locked"},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
+        user = authenticate(request, email=email, password=password)
+        if user is None:
+            security.record_login_failure(email)
+            return Response({"detail": "Incorrect email or password.", "code": "invalid_credentials"},
+                            status=status.HTTP_401_UNAUTHORIZED)
+
+        security.clear_login_failures(email)
+
+        if not user.email_verified:
+            return Response(
+                {"detail": "Please verify your email address first. Check your inbox for the "
+                           "verification link.",
+                 "code": "email_not_verified"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        update_last_login(None, user)
+        return Response({**_tokens_for(user), "user": UserProfileSerializer(user).data})
 
 
 class LogoutView(APIView):
@@ -167,3 +223,115 @@ class OfficerListView(generics.ListAPIView):
             ))
             .order_by("first_name", "last_name", "email")
         )
+
+
+# -- Email verification -------------------------------------------------------
+
+class VerifyEmailView(_PublicAuthView):
+    """POST /api/auth/verify-email/  { token }  (token from the emailed link)"""
+
+    def post(self, request):
+        serializer = VerifyEmailSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = security.user_from_email_verification_token(serializer.validated_data["token"])
+        if user is None:
+            return Response(
+                {"detail": "This verification link is invalid or has expired. "
+                           "Request a new one from the sign-in page.",
+                 "code": "invalid_token"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not user.email_verified:
+            user.email_verified = True
+            user.save(update_fields=["email_verified"])
+        return Response({"message": "Your email is verified. You can now sign in.",
+                         "email": user.email})
+
+
+class ResendVerificationView(_PublicAuthView):
+    """
+    POST /api/auth/verify-email/resend/  { email }
+    Always answers the same way, so it can't be used to find registered emails.
+    """
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth_email"
+
+    def post(self, request):
+        serializer = EmailOnlySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = User.objects.filter(email=serializer.validated_data["email"], is_active=True).first()
+        if user and not user.email_verified:
+            send_verification_email(user)
+        return Response({"message": "If an unverified account exists for this email, "
+                                    "a new verification link has been sent."})
+
+
+# -- Password reset (forgot password) -----------------------------------------
+
+class PasswordResetRequestView(_PublicAuthView):
+    """
+    POST /api/auth/password-reset/  { email }
+    Always answers the same way, so it can't be used to find registered emails.
+    """
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth_email"
+
+    def post(self, request):
+        serializer = EmailOnlySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = User.objects.filter(email=serializer.validated_data["email"], is_active=True).first()
+        if user:
+            send_password_reset_email(user)
+        return Response({"message": "If an account exists for this email, a password reset "
+                                    "link has been sent. It expires in 1 hour."})
+
+
+class PasswordResetConfirmView(_PublicAuthView):
+    """POST /api/auth/password-reset/confirm/  { uid, token, password, password2 }"""
+
+    def post(self, request):
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        user = security.user_from_password_reset(data["uid"], data["token"])
+        if user is None:
+            return Response(
+                {"detail": "This password reset link is invalid, has already been used, or "
+                           "has expired. Please request a new one.",
+                 "code": "invalid_token"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        _check_new_password(data["password"], data["password2"], user)
+
+        with transaction.atomic():
+            user.set_password(data["password"])
+            # Receiving the link proves they own the address
+            user.email_verified = True
+            user.save(update_fields=["password", "email_verified"])
+            security.revoke_all_refresh_tokens(user)
+            send_password_changed_email(user)
+        security.clear_login_failures(user.email)
+        return Response({"message": "Your password has been reset. You can now sign in."})
+
+
+# -- Change password (signed in) ----------------------------------------------
+
+class ChangePasswordView(APIView):
+    """
+    POST /api/auth/change-password/  { current_password, new_password, new_password2 }
+    Signs out every other device and returns fresh tokens for this one.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = ChangePasswordSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        user = request.user
+        with transaction.atomic():
+            user.set_password(serializer.validated_data["new_password"])
+            user.save(update_fields=["password"])
+            security.revoke_all_refresh_tokens(user)
+            send_password_changed_email(user)
+            tokens = _tokens_for(user)
+        return Response({"message": "Password changed. Other devices have been signed out.",
+                         **tokens})

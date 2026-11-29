@@ -50,9 +50,15 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  // After a password change the server revokes old tokens and returns new ones
+  const replaceTokens = useCallback((tokens) => tokenStore.set(tokens), []);
+
   const value = useMemo(
-    () => ({ user, initializing, isAuthenticated: Boolean(user), login, register, logout, setUser }),
-    [user, initializing, login, register, logout]
+    () => ({
+      user, initializing, isAuthenticated: Boolean(user),
+      login, register, logout, setUser, replaceTokens,
+    }),
+    [user, initializing, login, register, logout, replaceTokens]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

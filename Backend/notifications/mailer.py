@@ -57,7 +57,10 @@ def _backend_name():
     return parts[-2] if len(parts) >= 2 else settings.EMAIL_BACKEND
 
 
-def _send_now(kind, user, content, request_id):
+REDACTED_BODY = "[Not stored: this email contained a one-time security link.]"
+
+
+def _send_now(kind, user, content, request_id, sensitive=False):
     to_email = user.email
     backend = _backend_name()
     text = ""
@@ -73,6 +76,8 @@ def _send_now(kind, user, content, request_id):
         message.send(fail_silently=False)
     except Exception as exc:  # noqa: BLE001 — any mail failure is logged, never raised
         logger.exception("Email %s to %s failed", kind, to_email)
+        if sensitive:
+            text = REDACTED_BODY
         EmailLog.objects.create(
             kind=kind, recipient=user, to_email=to_email, subject=content.subject,
             body=text, request_id=request_id, status=EmailLog.Status.FAILED, error=str(exc),
@@ -81,7 +86,8 @@ def _send_now(kind, user, content, request_id):
         return
     EmailLog.objects.create(
         kind=kind, recipient=user, to_email=to_email, subject=content.subject,
-        body=text, request_id=request_id, status=EmailLog.Status.SENT, backend=backend,
+        body=REDACTED_BODY if sensitive else text, request_id=request_id,
+        status=EmailLog.Status.SENT, backend=backend,
     )
     if backend == "console":
         logger.warning(
@@ -92,11 +98,16 @@ def _send_now(kind, user, content, request_id):
         logger.info("Email %s sent to %s via %s", kind, to_email, backend)
 
 
-def queue_email(kind, user, content: EmailContent, request=None):
-    """Send after the current transaction commits (immediately if none)."""
-    if not settings.EMAIL_NOTIFICATIONS_ENABLED:
+def queue_email(kind, user, content: EmailContent, request=None, sensitive=False, force=False):
+    """
+    Send after the current transaction commits (immediately if none).
+    sensitive=True: the body (with a reset/verification link) is not stored in EmailLog.
+    force=True: send even when EMAIL_NOTIFICATIONS_ENABLED is off — for account
+    emails (verification, password reset) that users can't do without.
+    """
+    if not (settings.EMAIL_NOTIFICATIONS_ENABLED or force):
         return
     if user is None or not user.email or not user.is_active:
         return
     request_id = request.pk if request is not None else None
-    transaction.on_commit(lambda: _send_now(kind, user, content, request_id))
+    transaction.on_commit(lambda: _send_now(kind, user, content, request_id, sensitive))

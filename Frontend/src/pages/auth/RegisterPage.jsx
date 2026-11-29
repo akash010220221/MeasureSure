@@ -1,8 +1,10 @@
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
-import { UserPlus, Eye, EyeOff, Loader2, AlertCircle } from "lucide-react";
+import { UserPlus, Eye, EyeOff, Loader2, AlertCircle, MailCheck } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { parseApiError } from "../../api";
+import AuthCard from "../../components/auth/AuthCard";
+import ResendVerification from "../../components/auth/ResendVerification";
 
 const EMPTY = {
   first_name: "", last_name: "", email: "", username: "",
@@ -38,8 +40,33 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
+  const [registeredEmail, setRegisteredEmail] = useState("");
 
   if (user) return <Navigate to="/" replace />;
+
+  if (registeredEmail) {
+    return (
+      <AuthCard icon={MailCheck} iconBg="bg-green-100" iconColor="text-green-700"
+        title="Check your email" subtitle="One more step to activate your account">
+        <div className="space-y-5 text-center">
+          <p className="text-sm text-gray-700">
+            We've sent a verification link to <b className="break-all">{registeredEmail}</b>.
+            Click the link in that email, then sign in.
+          </p>
+          <p className="text-xs text-gray-500">
+            Can't find it? Check your spam folder. The link expires in 3 days.
+          </p>
+          <div className="flex justify-center">
+            <ResendVerification email={registeredEmail} />
+          </div>
+          <button onClick={() => navigate("/login", { state: { ...location.state, email: registeredEmail } })}
+            className="text-sm font-semibold text-[#1a3a6b] hover:underline">
+            Go to Sign In
+          </button>
+        </div>
+      </AuthCard>
+    );
+  }
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -63,10 +90,8 @@ export default function RegisterPage() {
     setLoading(true);
     try {
       await register({ ...form, email: form.email.trim() });
-      navigate("/login", {
-        replace: true,
-        state: { ...location.state, registered: true, email: form.email.trim().toLowerCase() },
-      });
+      // The account must be verified by email before the first sign-in
+      setRegisteredEmail(form.email.trim().toLowerCase());
     } catch (err) {
       const { message, fields } = parseApiError(err);
       setError(message);

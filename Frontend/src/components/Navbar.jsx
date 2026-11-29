@@ -107,15 +107,17 @@ export default function Navbar() {
             </Link>
             {user ? (
               <>
-                <div className="flex items-center gap-2 border-l border-gray-200 pl-3">
+                <Link to="/profile" title="My profile"
+                  className="flex items-center gap-2 rounded border-l border-gray-200 pl-3 pr-2 py-1
+                             hover:bg-gray-50">
                   <UserCircle size={28} className="text-[#1a3a6b]" />
                   <div className="leading-tight">
                     <p className="text-sm font-semibold text-[#1a3a6b]">
                       {user.first_name || user.username}
                     </p>
-                    <p className="text-xs text-gray-500">{user.role_display}</p>
+                    <p className="text-xs text-gray-500">{user.role_display} · Profile</p>
                   </div>
-                </div>
+                </Link>
                 <button
                   onClick={handleLogout}
                   className="flex items-center gap-2 rounded border border-red-300
@@ -209,6 +211,11 @@ export default function Navbar() {
                     Signed in as <span className="font-semibold text-white">
                       {user.first_name || user.username}</span> ({user.role_display})
                   </p>
+                  <Link to="/profile" onClick={() => setMenuOpen(false)}
+                    className="flex items-center justify-center gap-2 rounded border border-white
+                               py-2 text-sm text-white">
+                    <UserCircle size={15} /> My Profile
+                  </Link>
                   <button onClick={handleLogout}
                     className="flex items-center justify-center gap-2 rounded
                                bg-white py-2 text-sm font-medium text-red-600">

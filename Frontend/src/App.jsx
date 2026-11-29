@@ -21,6 +21,10 @@ import OfficerDesk        from "./pages/officer/OfficerDesk";
 import OfficerRequestDetail from "./pages/officer/OfficerRequestDetail";
 import ManageUsers        from "./pages/admin/ManageUsers";
 import VerifyCertificate  from "./pages/VerifyCertificate";
+import ProfilePage        from "./pages/ProfilePage";
+import ForgotPasswordPage from "./pages/auth/ForgotPasswordPage";
+import ResetPasswordPage  from "./pages/auth/ResetPasswordPage";
+import VerifyEmailPage    from "./pages/auth/VerifyEmailPage";
 
 const STAFF = ["officer", "admin"];
 
@@ -46,10 +50,16 @@ function App() {
             <Route path="/contact"  element={<ContactPage />} />
             <Route path="/login"    element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/forgot-password"                element={<ForgotPasswordPage />} />
+            <Route path="/reset-password/:uid/:token"     element={<ResetPasswordPage />} />
+            <Route path="/verify-email/:token"            element={<VerifyEmailPage />} />
             <Route path="/verify-certificate"       element={<VerifyCertificate />} />
             <Route path="/verify-certificate/:code" element={<VerifyCertificate />} />
 
             {/* Logged-in only */}
+            <Route path="/profile" element={
+              <ProtectedRoute><ProfilePage /></ProtectedRoute>
+            } />
             <Route path="/dashboard" element={
               <ProtectedRoute roles={["applicant"]}><ApplicantDashboard /></ProtectedRoute>
             } />

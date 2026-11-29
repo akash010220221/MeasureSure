@@ -176,6 +176,10 @@ REST_FRAMEWORK = {
     # Used by ScopedRateThrottle on the public certificate-verification endpoint
     "DEFAULT_THROTTLE_RATES": {
         "certificate_verify": os.getenv("CERTIFICATE_VERIFY_RATE", "30/min"),
+        # Login attempts per IP address (failed attempts per email are limited separately)
+        "login": os.getenv("LOGIN_RATE", "20/min"),
+        # Password-reset / resend-verification emails per IP address
+        "auth_email": os.getenv("AUTH_EMAIL_RATE", "5/hour"),
     },
 }
 
@@ -230,3 +234,13 @@ LOGGING = {
     "handlers": {"console": {"class": "logging.StreamHandler"}},
     "loggers": {"notifications": {"handlers": ["console"], "level": "INFO"}},
 }
+
+
+# ── Account security ────────────────────────────────────────────────────────
+# Password-reset links expire after this many seconds (and work only once)
+PASSWORD_RESET_TIMEOUT = int(os.getenv("PASSWORD_RESET_TIMEOUT", str(60 * 60)))
+# Email-verification links expire after this many seconds
+EMAIL_VERIFICATION_MAX_AGE = int(os.getenv("EMAIL_VERIFICATION_MAX_AGE", str(3 * 24 * 60 * 60)))
+# After this many wrong passwords for one email, block logins to it for a while
+LOGIN_FAILURE_LIMIT = int(os.getenv("LOGIN_FAILURE_LIMIT", "5"))
+LOGIN_LOCKOUT_MINUTES = int(os.getenv("LOGIN_LOCKOUT_MINUTES", "15"))

@@ -20,22 +20,26 @@ const ROLE_BADGE = {
 function UserRow({ u, isSelf, onSaved }) {
   const [role, setRole] = useState(u.role);
   const [active, setActive] = useState(u.is_active);
+  const [verified, setVerified] = useState(u.email_verified);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null); // { ok: bool, text }
 
-  const dirty = role !== u.role || active !== u.is_active;
+  const dirty = role !== u.role || active !== u.is_active || verified !== u.email_verified;
 
   const save = async () => {
     setBusy(true);
     setMsg(null);
     try {
-      const { data } = await api.patch(`auth/users/${u.id}/`, { role, is_active: active });
+      const { data } = await api.patch(`auth/users/${u.id}/`, {
+        role, is_active: active, email_verified: verified,
+      });
       onSaved(data);
       setMsg({ ok: true, text: "Saved" });
     } catch (err) {
       setMsg({ ok: false, text: parseApiError(err).message });
       setRole(u.role);
       setActive(u.is_active);
+      setVerified(u.email_verified);
     } finally {
       setBusy(false);
     }
@@ -75,6 +79,12 @@ function UserRow({ u, isSelf, onSaved }) {
           <input type="checkbox" className="rounded" checked={active} disabled={isSelf || busy}
             onChange={(e) => { setActive(e.target.checked); setMsg(null); }} />
           {active ? "Active" : "Inactive"}
+        </label>
+        <label className="mt-1 flex cursor-pointer items-center gap-2 text-xs text-gray-600"
+          title="Unverified users can't sign in. Tick to verify on their behalf.">
+          <input type="checkbox" className="rounded" checked={verified} disabled={isSelf || busy}
+            onChange={(e) => { setVerified(e.target.checked); setMsg(null); }} />
+          {verified ? "Email verified" : <span className="font-medium text-amber-700">Email not verified</span>}
         </label>
       </td>
       <td className="py-3 pr-4 text-xs text-gray-500">

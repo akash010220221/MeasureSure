@@ -48,8 +48,8 @@ class UserAdmin(BaseUserAdmin):
     Extends Django's built-in UserAdmin so the custom fields
     (phone, organization, role) appear in the admin interface.
     """
-    list_display  = ("email", "username", "get_full_name", "role", "is_staff", "is_active", "date_joined")
-    list_filter   = ("role", "is_active", "is_staff")
+    list_display  = ("email", "username", "get_full_name", "role", "email_verified", "is_staff", "is_active", "date_joined")
+    list_filter   = ("role", "email_verified", "is_active", "is_staff")
     search_fields = ("email", "username", "first_name", "last_name")
     ordering      = ("-date_joined",)
     actions       = [_make_set_role_action(r) for r in User.Role.values]
@@ -58,7 +58,7 @@ class UserAdmin(BaseUserAdmin):
     _base = BaseUserAdmin.fieldsets
     fieldsets = _base[:2] + (
         (_("MeasureSure Profile"), {
-            "fields": ("role", "phone", "organization"),
+            "fields": ("role", "email_verified", "phone", "organization"),
         }),
     ) + _base[2:]
 
@@ -66,6 +66,6 @@ class UserAdmin(BaseUserAdmin):
     add_fieldsets = BaseUserAdmin.add_fieldsets + (
         (_("MeasureSure Profile"), {
             "classes": ("wide",),
-            "fields": ("email", "first_name", "last_name", "role", "phone", "organization"),
+            "fields": ("email", "first_name", "last_name", "role", "email_verified", "phone", "organization"),
         }),
     )

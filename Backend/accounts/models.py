@@ -4,8 +4,10 @@ from django.db import models
 
 class UserManager(BaseUserManager):
     def create_superuser(self, username, email=None, password=None, **extra_fields):
-        # A Django superuser is also an administrator inside the app
+        # A Django superuser is also an administrator inside the app,
+        # created by someone with server access, so no email check needed
         extra_fields.setdefault("role", "admin")
+        extra_fields.setdefault("email_verified", True)
         return super().create_superuser(username, email, password, **extra_fields)
 
 
@@ -28,6 +30,9 @@ class User(AbstractUser):
     # Optional profile fields
     phone        = models.CharField(max_length=20, blank=True)
     organization = models.CharField(max_length=200, blank=True)
+
+    # Set when the user clicks the link in the verification email
+    email_verified = models.BooleanField(default=False)
 
     # Role field — default is always applicant
     role = models.CharField(
