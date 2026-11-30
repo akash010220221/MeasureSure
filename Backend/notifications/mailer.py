@@ -30,6 +30,7 @@ class EmailContent:
     intro: str
     details: list = field(default_factory=list)      # [(label, value), ...]
     note: str = ""                                    # highlighted box, e.g. remarks
+    code: str = ""                                    # one-time code, shown large
     action_label: str = ""
     action_url: str = ""
     outro: str = ""
@@ -67,7 +68,7 @@ def _backend_name():
     return parts[-2] if len(parts) >= 2 else settings.EMAIL_BACKEND
 
 
-REDACTED_BODY = "[Not stored: this email contained a one-time security link.]"
+REDACTED_BODY = "[Not stored: this email contained a one-time security link or code.]"
 
 
 def _send_now(kind, user, content, request_id, sensitive=False):

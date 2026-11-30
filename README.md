@@ -68,7 +68,8 @@ so the app and the API share one origin (required by the SameSite=Strict refresh
 cookie). The backend's port 8000 is not published. Change the port with `APP_PORT`
 and keep `PUBLIC_URL` in sync.
 
-**Admin account.** If `DJANGO_SUPERUSER_EMAIL` and `DJANGO_SUPERUSER_PASSWORD` are set
+**Admin account.** Use a real email address: signing in to the app needs the code
+emailed to it. If `DJANGO_SUPERUSER_EMAIL` and `DJANGO_SUPERUSER_PASSWORD` are set
 in `.env`, that admin is created on start-up (once). Otherwise:
 `docker compose exec backend python manage.py createsuperuser`
 
@@ -225,6 +226,15 @@ Checklist:
 - Uploaded documents are private: stored under `Backend/media/` with random
   names and downloadable only through the API by the applicant or staff.
 - Password-reset and verification links are never stored in the email log.
+- **One-time codes (OTP).** Registration emails a 6-digit code that verifies the
+  address and signs the user in. Signing in asks for the password, then a code
+  emailed to the account (turn this second step off with `LOGIN_OTP_ENABLED=False`).
+  Codes are stored only as an HMAC, expire after 10 minutes, allow 5 wrong guesses,
+  can be re-sent after 60 seconds (5 per sign-in) and work once; the endpoints are
+  rate-limited per IP. Settings: `OTP_TTL_SECONDS`, `OTP_MAX_ATTEMPTS`,
+  `OTP_RESEND_COOLDOWN_SECONDS`, `OTP_MAX_SENDS`. Every account therefore needs a
+  real, reachable email address. The Django admin (`/admin/`) keeps its own
+  password-only login.
 - CSV exports neutralise spreadsheet formulas in user-entered text.
 
 ## Notes on metrology rules

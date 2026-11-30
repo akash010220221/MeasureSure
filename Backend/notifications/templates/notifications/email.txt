@@ -5,7 +5,9 @@
 {{ c.intro }}
 {% if c.details %}
 {% for label, value in c.details %}{{ label }}: {{ value }}
-{% endfor %}{% endif %}{% if c.note %}
+{% endfor %}{% endif %}{% if c.code %}
+    {{ c.code }}
+{% endif %}{% if c.note %}
 {{ c.note }}
 {% endif %}{% if c.action_url %}
 {{ c.action_label }}: {{ c.action_url }}

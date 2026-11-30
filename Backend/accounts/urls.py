@@ -9,6 +9,10 @@ urlpatterns = [
     path("token/refresh/", views.CookieTokenRefreshView.as_view(), name="auth-token-refresh"),
     path("logout/",        views.LogoutView.as_view(),    name="auth-logout"),
 
+    # One-time codes (finish registration / sign-in)
+    path("otp/verify/",    views.OtpVerifyView.as_view(), name="auth-otp-verify"),
+    path("otp/resend/",    views.OtpResendView.as_view(), name="auth-otp-resend"),
+
     # Email verification
     path("verify-email/",        views.VerifyEmailView.as_view(),        name="auth-verify-email"),
     path("verify-email/resend/", views.ResendVerificationView.as_view(), name="auth-verify-email-resend"),

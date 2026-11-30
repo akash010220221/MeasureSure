@@ -73,3 +73,34 @@ class User(AbstractUser):
     @property
     def is_admin_role(self):
         return self.role == self.Role.ADMIN
+
+
+class OneTimeCode(models.Model):
+    """
+    A short numeric code emailed to the user to finish registration or sign-in.
+
+    The client receives an opaque `challenge` and sends it back with the code;
+    only an HMAC of the code is stored, so neither the database nor EmailLog
+    holds a usable code. See accounts/otp.py.
+    """
+
+    class Purpose(models.TextChoices):
+        REGISTER = "register", "Verify email"
+        LOGIN    = "login",    "Sign in"
+
+    user         = models.ForeignKey(User, on_delete=models.CASCADE, related_name="one_time_codes")
+    purpose      = models.CharField(max_length=20, choices=Purpose.choices)
+    challenge    = models.CharField(max_length=64, unique=True)
+    code_hash    = models.CharField(max_length=64)
+    attempts     = models.PositiveSmallIntegerField(default=0)   # wrong guesses for the current code
+    sends        = models.PositiveSmallIntegerField(default=1)   # codes emailed for this challenge
+    last_sent_at = models.DateTimeField()
+    expires_at   = models.DateTimeField()
+    used_at      = models.DateTimeField(null=True, blank=True)
+    created_at   = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["user", "purpose"])]
+
+    def __str__(self):
+        return f"{self.get_purpose_display()} code for {self.user.email}"

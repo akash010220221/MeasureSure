@@ -101,7 +101,7 @@ class HindiEmailTests(APITestCase):
             })
             self.client.post("/api/auth/password-reset/", {"email": "alice@example.com"})
         subjects = [m.subject for m in mail.outbox]
-        self.assertTrue(any("ईमेल पता सत्यापित" in s for s in subjects), subjects)
+        self.assertTrue(any("सत्यापन कोड" in s for s in subjects), subjects)       # registration code
         self.assertTrue(any("पासवर्ड रीसेट" in s for s in subjects), subjects)
         self.assertEqual(i18n.MISSING, set())
         self.assertEqual(User.objects.get(username="ravi").preferred_language, "hi")

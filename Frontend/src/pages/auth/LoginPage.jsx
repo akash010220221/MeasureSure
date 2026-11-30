@@ -1,11 +1,11 @@
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
-import { LogIn, Eye, EyeOff, Loader2, AlertCircle, CheckCircle } from "lucide-react";
+import { LogIn, Eye, EyeOff, Loader2, AlertCircle, CheckCircle, MailCheck, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { AuthShell } from "../../components/auth/AuthCard";
 import { parseApiError } from "../../api";
 import { homePathFor } from "../../constants/roles";
-import ResendVerification from "../../components/auth/ResendVerification";
+import OtpForm from "../../components/auth/OtpForm";
 import { useT } from "../../i18n";
 
 const inputClass =
@@ -27,8 +27,26 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [errorCode, setErrorCode] = useState("");
+  const [otp, setOtp] = useState(null);      // server challenge once the password was accepted
 
   if (user) return <Navigate to={fromPath || homePathFor(user)} replace />;
+
+  if (otp) {
+    const verifying = otp.purpose === "verify_email";
+    return (
+      <AuthShell icon={verifying ? MailCheck : ShieldCheck}
+        title={verifying ? t("Verify your email") : t("Enter your sign-in code")}
+        subtitle={verifying
+          ? t("Your email address isn't verified yet. The code will verify it and sign you in.")
+          : t("For your security, we've emailed you a one-time code.")}
+        footnote={t("This is a secure portal. Unauthorized access is prohibited.")}>
+        <OtpForm key={otp.challenge} info={otp}
+          onVerified={(u) => navigate(fromPath || homePathFor(u), { replace: true })}
+          onBack={() => { setOtp(null); setForm((f) => ({ ...f, password: "" })); }}
+          backLabel={t("Back to sign in")} />
+      </AuthShell>
+    );
+  }
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
@@ -38,8 +56,12 @@ export default function LoginPage() {
     setErrorCode("");
     setLoading(true);
     try {
-      const loggedIn = await login(form.email.trim(), form.password);
-      navigate(fromPath || homePathFor(loggedIn), { replace: true });
+      const result = await login(form.email.trim(), form.password);
+      if (result.otp) {
+        setOtp(result.otp);                      // step 2: the emailed code
+        return;
+      }
+      navigate(fromPath || homePathFor(result.user), { replace: true });
     } catch (err) {
       const status = err.response?.status;
       const code = err.response?.data?.code || "";
@@ -49,7 +71,7 @@ export default function LoginPage() {
           ? "Incorrect email or password."
           : status === 429 && !code
             ? "Too many sign-in attempts from this network. Please wait a minute and try again."
-            : parseApiError(err).message   // email_not_verified / locked carry their own text
+            : parseApiError(err).message   // "locked" carries its own text
       );
     } finally {
       setLoading(false);
@@ -72,9 +94,6 @@ export default function LoginPage() {
                 <AlertCircle size={18} className="mt-0.5 shrink-0" />
                 <span>{error}</span>
               </div>
-              {errorCode === "email_not_verified" && (
-                <ResendVerification email={form.email.trim()} />
-              )}
               {errorCode === "locked" && (
                 <Link to="/forgot-password" className="inline-block font-semibold underline">{t("Reset your password")}</Link>
               )}

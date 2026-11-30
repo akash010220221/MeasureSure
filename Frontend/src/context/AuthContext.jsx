@@ -26,15 +26,38 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
   }, []);
 
-  const login = useCallback(async (email, password) => {
-    const { data } = await api.post("auth/login/", { email, password });
-    tokenStore.setAccess(data.access);   // the refresh token arrives as an httpOnly cookie
+  // A finished sign-in: keep the access token in memory (the refresh token
+  // arrives as an httpOnly cookie) and load the user.
+  const startSession = useCallback((data) => {
+    tokenStore.setAccess(data.access);
     setUser(data.user);
     return data.user;
   }, []);
 
+  /**
+   * Step 1 of sign-in. Returns { otp } when the server emailed a one-time code
+   * (finish with verifyOtp), or { user } when no code is needed.
+   */
+  const login = useCallback(async (email, password) => {
+    const { data } = await api.post("auth/login/", { email, password });
+    if (data.otp_required) return { otp: data };
+    return { user: startSession(data) };
+  }, [startSession]);
+
+  /** Creates the account; the response carries the email-verification code challenge. */
   const register = useCallback(async (payload) => {
     const { data } = await api.post("auth/register/", payload);
+    return data;
+  }, []);
+
+  /** Step 2: the emailed code. Signs the user in and returns them. */
+  const verifyOtp = useCallback(async (challenge, code) => {
+    const { data } = await api.post("auth/otp/verify/", { challenge, code });
+    return startSession(data);
+  }, [startSession]);
+
+  const resendOtp = useCallback(async (challenge) => {
+    const { data } = await api.post("auth/otp/resend/", { challenge });
     return data;
   }, []);
 
@@ -55,9 +78,9 @@ export function AuthProvider({ children }) {
   const value = useMemo(
     () => ({
       user, initializing, isAuthenticated: Boolean(user),
-      login, register, logout, setUser, replaceTokens,
+      login, register, verifyOtp, resendOtp, logout, setUser, replaceTokens,
     }),
-    [user, initializing, login, register, logout, replaceTokens]
+    [user, initializing, login, register, verifyOtp, resendOtp, logout, replaceTokens]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

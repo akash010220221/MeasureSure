@@ -32,6 +32,36 @@ def send_verification_email(user):
     ), sensitive=True, force=True)
 
 
+def send_otp_email(user, code, purpose):
+    """The one-time code for registration ("register") or sign-in ("login")."""
+    L = lang_of(user)
+    minutes = max(1, round(settings.OTP_TTL_SECONDS / 60))
+    if purpose == "register":
+        content = EmailContent(
+            subject=tr(L, "Your MeasureSure verification code"),
+            heading=tr(L, "Verify your email address"),
+            intro=tr(L, "Thanks for registering with MeasureSure. Enter this code to verify your email "
+                        "address and activate your account."),
+            code=code,
+            outro=tr(L, "The code expires in {minutes} minutes. If you did not create an account, you "
+                        "can ignore this email.", minutes=minutes),
+        )
+    else:
+        content = EmailContent(
+            subject=tr(L, "Your MeasureSure sign-in code"),
+            heading=tr(L, "Your sign-in code"),
+            intro=tr(L, "Someone (hopefully you) entered your password to sign in to MeasureSure. Enter "
+                        "this code to finish signing in."),
+            code=code,
+            outro=tr(L, "The code expires in {minutes} minutes. Never share it - MeasureSure staff will "
+                        "never ask for it. If this wasn't you, change your password straight away.",
+                     minutes=minutes),
+            tone="warning",
+        )
+    kind = "email_verification_code" if purpose == "register" else "login_code"
+    queue_email(kind, user, content, sensitive=True, force=True)
+
+
 def send_password_reset_email(user):
     L = lang_of(user)
     uid, token = make_password_reset_link_parts(user)

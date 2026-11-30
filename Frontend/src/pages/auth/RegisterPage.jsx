@@ -3,8 +3,9 @@ import { UserPlus, Eye, EyeOff, Loader2, AlertCircle, MailCheck } from "lucide-r
 import { useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { parseApiError } from "../../api";
-import AuthCard, { AuthShell } from "../../components/auth/AuthCard";
-import ResendVerification from "../../components/auth/ResendVerification";
+import { AuthShell } from "../../components/auth/AuthCard";
+import OtpForm from "../../components/auth/OtpForm";
+import { homePathFor } from "../../constants/roles";
 import { useT } from "../../i18n";
 
 const EMPTY = {
@@ -40,26 +41,21 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
-  const [registeredEmail, setRegisteredEmail] = useState("");
+  const [otp, setOtp] = useState(null);      // email-verification challenge after sign-up
 
-  if (user) return <Navigate to="/" replace />;
-
-  if (registeredEmail) {
+  if (otp) {
     return (
-      <AuthCard icon={MailCheck} iconBg="bg-green-100" iconColor="text-green-700"
-        title={t("Check your email")} subtitle={t("One more step to activate your account")}>
-        <div className="space-y-5 text-center">
-          <p className="text-sm text-slate-700">{t("We've sent a verification link to")}{" "}<b className="break-all">{registeredEmail}</b>{t(". Click the link in that email, then sign in.")}</p>
-          <p className="text-xs text-slate-500">{t("Can't find it? Check your spam folder. The link expires in 3 days.")}</p>
-          <div className="flex justify-center">
-            <ResendVerification email={registeredEmail} />
-          </div>
-          <button onClick={() => navigate("/login", { state: { ...location.state, email: registeredEmail } })}
-            className="text-sm font-semibold text-primary hover:underline">{t("Go to Sign In")}</button>
-        </div>
-      </AuthCard>
+      <AuthShell icon={MailCheck} title={t("Verify your email")}
+        subtitle={t("One more step to activate your account")}>
+        <OtpForm key={otp.challenge} info={otp}
+          onVerified={(u) => navigate(location.state?.from || homePathFor(u), { replace: true })}
+          onBack={() => navigate("/login", { state: { ...location.state, email: form.email.trim() } })}
+          backLabel={t("Go to Sign In")} />
+      </AuthShell>
     );
   }
+
+  if (user) return <Navigate to="/" replace />;
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -82,9 +78,10 @@ export default function RegisterPage() {
 
     setLoading(true);
     try {
-      await register({ ...form, email: form.email.trim(), preferred_language: lang });
-      // The account must be verified by email before the first sign-in
-      setRegisteredEmail(form.email.trim().toLowerCase());
+      const data = await register({ ...form, email: form.email.trim(), preferred_language: lang });
+      // Step 2: the code emailed to verify the address (it also signs the user in)
+      setOtp(data.otp_required ? data : null);
+      if (!data.otp_required) navigate("/login", { state: { ...location.state, email: form.email.trim() } });
     } catch (err) {
       const { message, fields } = parseApiError(err);
       setError(message);

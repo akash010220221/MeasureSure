@@ -13,7 +13,8 @@ from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from . import security
+from . import otp, security
+from .models import OneTimeCode
 from .cookies import clear_refresh_cookie, new_session, refresh_from_request, set_refresh_cookie
 from .emails import send_password_changed_email, send_password_reset_email, send_verification_email
 from .permissions import IsAdminRole, IsOfficerOrAdmin
@@ -55,12 +56,13 @@ class RegisterView(generics.CreateAPIView):
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
             user = serializer.save()
-            send_verification_email(user)
+            challenge = otp.start(user, OneTimeCode.Purpose.REGISTER)
         return Response(
             {
-                "message": "Account created. We have sent a verification link to your email - "
-                           "please verify it before signing in.",
+                "message": "Account created. Enter the code we emailed you to verify your email "
+                           "address.",
                 "user": UserProfileSerializer(user).data,
+                **challenge,
             },
             status=status.HTTP_201_CREATED,
         )
@@ -68,10 +70,14 @@ class RegisterView(generics.CreateAPIView):
 
 class LoginView(_PublicAuthView):
     """
-    POST /api/auth/login/   { email, password }  ->  { access, refresh, user }
+    POST /api/auth/login/   { email, password }
 
+    Right password →
+      { otp_required: true, purpose: "login" | "verify_email", challenge, email_hint, … }
+      and a one-time code is emailed; finish at /api/auth/otp/verify/.
+      ("verify_email" when the address isn't verified yet: the same code verifies it.)
+      With LOGIN_OTP_ENABLED off, a verified user gets { access, user } straight away.
     - 401 wrong email/password
-    - 403 {"code": "email_not_verified"} right password but email not verified yet
     - 429 {"code": "locked"} too many wrong passwords for this email recently
     Also rate-limited per IP address.
     """
@@ -102,17 +108,60 @@ class LoginView(_PublicAuthView):
         security.clear_login_failures(email)
 
         if not user.email_verified:
-            return Response(
-                {"detail": "Please verify your email address first. Check your inbox for the "
-                           "verification link.",
-                 "code": "email_not_verified"},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+            # Verify the address now: the emailed code both verifies it and signs in
+            return Response(otp.start(user, OneTimeCode.Purpose.REGISTER))
+        if settings.LOGIN_OTP_ENABLED:
+            return Response(otp.start(user, OneTimeCode.Purpose.LOGIN))
+        return _signed_in_response(user)
 
-        update_last_login(None, user)
-        access, refresh = new_session(user)
-        response = Response({"access": access, "user": UserProfileSerializer(user).data})
-        return set_refresh_cookie(response, refresh)
+
+def _signed_in_response(user):
+    """{ access, user } + the httpOnly refresh cookie for a fully signed-in user."""
+    update_last_login(None, user)
+    access, refresh = new_session(user)
+    response = Response({"access": access, "user": UserProfileSerializer(user).data})
+    return set_refresh_cookie(response, refresh)
+
+
+class OtpVerifyView(_PublicAuthView):
+    """
+    POST /api/auth/otp/verify/  { challenge, code }  →  { access, user } (+ refresh cookie)
+
+    Finishes registration (marks the email verified) or sign-in. Errors are 400 with
+    a `code`: otp_invalid (+ attempts_left), otp_locked, otp_expired, otp_session_invalid.
+    """
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "otp_verify"
+
+    def post(self, request):
+        try:
+            result = otp.verify(request.data.get("challenge"), request.data.get("code"))
+        except otp.OtpError as exc:
+            return Response({"detail": exc.message, "code": exc.code, **exc.extra},
+                            status=status.HTTP_400_BAD_REQUEST)
+        user = result.user
+        if result.purpose == OneTimeCode.Purpose.REGISTER and not user.email_verified:
+            user.email_verified = True
+            user.save(update_fields=["email_verified"])
+        return _signed_in_response(user)
+
+
+class OtpResendView(_PublicAuthView):
+    """
+    POST /api/auth/otp/resend/  { challenge }  →  same shape as the login response
+    429 otp_resend_wait (+ resend_in) / otp_resend_limit; 400 otp_session_invalid.
+    """
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "otp_resend"
+
+    def post(self, request):
+        try:
+            info = otp.resend(request.data.get("challenge"))
+        except otp.OtpError as exc:
+            code = (status.HTTP_429_TOO_MANY_REQUESTS
+                    if exc.code in ("otp_resend_wait", "otp_resend_limit") else status.HTTP_400_BAD_REQUEST)
+            return Response({"detail": exc.message, "code": exc.code, **exc.extra}, status=code)
+        return Response({**info, "message": "A new code has been sent."})
 
 
 class LogoutView(_PublicAuthView):

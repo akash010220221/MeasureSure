@@ -185,6 +185,9 @@ REST_FRAMEWORK = {
         "login": os.getenv("LOGIN_RATE", "20/min"),
         # Password-reset / resend-verification emails per IP address
         "auth_email": os.getenv("AUTH_EMAIL_RATE", "5/hour"),
+        # One-time-code checks and resends per IP address
+        "otp_verify": os.getenv("OTP_VERIFY_RATE", "20/min"),
+        "otp_resend": os.getenv("OTP_RESEND_RATE", "10/hour"),
         # Public contact-form messages per IP address
         "contact": os.getenv("CONTACT_RATE", "5/hour"),
     },
@@ -267,6 +270,16 @@ EMAIL_VERIFICATION_MAX_AGE = int(os.getenv("EMAIL_VERIFICATION_MAX_AGE", str(3 *
 # After this many wrong passwords for one email, block logins to it for a while
 LOGIN_FAILURE_LIMIT = int(os.getenv("LOGIN_FAILURE_LIMIT", "5"))
 LOGIN_LOCKOUT_MINUTES = int(os.getenv("LOGIN_LOCKOUT_MINUTES", "15"))
+
+# One-time codes (OTP) emailed at registration and sign-in (see accounts/otp.py).
+# Registration always uses a code to verify the email address; LOGIN_OTP_ENABLED
+# adds a code step after the password at every sign-in.
+LOGIN_OTP_ENABLED = _env_bool("LOGIN_OTP_ENABLED", True)
+OTP_LENGTH = 6
+OTP_TTL_SECONDS = int(os.getenv("OTP_TTL_SECONDS", str(10 * 60)))
+OTP_MAX_ATTEMPTS = int(os.getenv("OTP_MAX_ATTEMPTS", "5"))          # wrong guesses per code
+OTP_RESEND_COOLDOWN_SECONDS = int(os.getenv("OTP_RESEND_COOLDOWN_SECONDS", "60"))
+OTP_MAX_SENDS = int(os.getenv("OTP_MAX_SENDS", "5"))                # codes per sign-in attempt
 
 
 # ── Documents & fees ────────────────────────────────────────────────────────

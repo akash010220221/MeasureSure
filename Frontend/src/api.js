@@ -64,7 +64,7 @@ export function refreshAccessToken() {
   return refreshPromise;
 }
 
-const NO_RETRY = ["auth/login", "auth/register", "auth/token/refresh", "auth/logout"];
+const NO_RETRY = ["auth/login", "auth/register", "auth/otp", "auth/token/refresh", "auth/logout"];
 
 api.interceptors.response.use(
   (response) => response,

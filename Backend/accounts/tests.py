@@ -8,6 +8,9 @@ from rest_framework.test import APITestCase
 
 from notifications.models import EmailLog
 
+from . import security
+from .models import OneTimeCode
+
 User = get_user_model()
 
 REGISTER = {
@@ -15,6 +18,28 @@ REGISTER = {
     "first_name": "Asha", "last_name": "Rao",
     "password": "Metrology#2026", "password2": "Metrology#2026",
 }
+
+CODE_RE = re.compile(r"^\s*(\d{6})\s*$", re.M)
+
+
+def _code_from_last_email():
+    """The one-time code in the most recent email's text body."""
+    return CODE_RE.findall(mail.outbox[-1].body)[0]
+
+
+def _start_login(test, email="asha@example.com", password=REGISTER["password"]):
+    """POST /login/ with emails delivered; returns the response."""
+    with test.captureOnCommitCallbacks(execute=True):
+        return test.client.post("/api/auth/login/", {"email": email, "password": password})
+
+
+def _full_login(test, email="asha@example.com", password=REGISTER["password"]):
+    """Password + emailed code → the final { access, user } response."""
+    res = _start_login(test, email, password)
+    test.assertEqual(res.status_code, 200, res.json())
+    test.assertTrue(res.json()["otp_required"])
+    return test.client.post("/api/auth/otp/verify/",
+                            {"challenge": res.json()["challenge"], "code": _code_from_last_email()})
 
 
 class AuthFlowTests(APITestCase):
@@ -46,9 +71,7 @@ class AuthFlowTests(APITestCase):
     def test_login_any_case_then_logout_blacklists_refresh(self):
         self.client.post("/api/auth/register/", REGISTER)
         User.objects.filter(username="asha").update(email_verified=True)
-        res = self.client.post(
-            "/api/auth/login/", {"email": "ASHA@example.com", "password": REGISTER["password"]}
-        )
+        res = _full_login(self, "ASHA@example.com")
         self.assertEqual(res.status_code, 200, res.json())
         body = res.json()
         self.assertEqual(body["user"]["email"], "asha@example.com")
@@ -174,34 +197,60 @@ class EmailVerificationTests(APITestCase):
     def login(self, password=REGISTER["password"]):
         return self.client.post("/api/auth/login/", {"email": "asha@example.com", "password": password})
 
-    def test_register_sends_verification_and_blocks_login_until_verified(self):
-        user = self.register()
+    def test_register_emails_a_code_that_verifies_and_signs_in(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            res = self.client.post("/api/auth/register/", REGISTER)
+        self.assertEqual(res.status_code, 201, res.json())
+        body = res.json()
+        self.assertEqual((body["otp_required"], body["purpose"]), (True, "verify_email"))
+        self.assertNotIn("access", body)
+        self.assertEqual(body["email_hint"], "as•••@example.com")
+        user = User.objects.get(username="asha")
         self.assertFalse(user.email_verified)
         self.assertEqual(mail.outbox[-1].to, ["asha@example.com"])
-        self.assertIn("Verify", mail.outbox[-1].subject)
+        self.assertIn("verification code", mail.outbox[-1].subject)
 
-        res = self.login()
-        self.assertEqual(res.status_code, 403)
-        self.assertEqual(res.json()["code"], "email_not_verified")
+        res = self.client.post("/api/auth/otp/verify/",
+                               {"challenge": body["challenge"], "code": _code_from_last_email()})
+        self.assertEqual(res.status_code, 200, res.json())
+        self.assertIn("access", res.json())
+        self.assertTrue(self.client.cookies["ms_refresh"].value)
+        user.refresh_from_db()
+        self.assertTrue(user.email_verified)
 
-        path = _link_from_last_email()             # verify-email/<token>
-        self.assertTrue(path.startswith("verify-email/"))
-        token = path.split("/", 1)[1]
+    def test_unverified_login_sends_a_verification_code(self):
+        self.register()
+        res = _start_login(self)
+        self.assertEqual(res.status_code, 200, res.json())
+        self.assertEqual(res.json()["purpose"], "verify_email")
+        verified = self.client.post("/api/auth/otp/verify/",
+                                    {"challenge": res.json()["challenge"], "code": _code_from_last_email()})
+        self.assertEqual(verified.status_code, 200, verified.json())
+        self.assertTrue(User.objects.get(username="asha").email_verified)
+
+    def test_wrong_password_never_sends_a_code(self):
+        self.register()
+        mail.outbox.clear()
+        self.assertEqual(_start_login(self, password="nope").status_code, 401)
+        self.assertEqual(mail.outbox, [])
+
+    def test_verification_code_is_not_stored_in_email_log(self):
+        self.register()
+        log = EmailLog.objects.get(kind="email_verification_code")
+        self.assertIn("Not stored", log.body)
+        self.assertFalse(CODE_RE.search(log.body))
+
+    def test_legacy_link_still_verifies(self):
+        user = self.register()
+        token = security.make_email_verification_token(user)
         res = self.client.post("/api/auth/verify-email/", {"token": token})
         self.assertEqual(res.status_code, 200, res.json())
-        self.assertEqual(self.login().status_code, 200)
         # idempotent: clicking the link again is harmless
         self.assertEqual(self.client.post("/api/auth/verify-email/", {"token": token}).status_code, 200)
 
-    def test_verification_link_is_not_stored_in_email_log(self):
-        self.register()
-        log = EmailLog.objects.get(kind="email_verification")
-        self.assertNotIn("verify-email/", log.body)
-        self.assertIn("Not stored", log.body)
-
     def test_bad_or_expired_token(self):
-        self.register()
-        token = _link_from_last_email().split("/", 1)[1]
+        user = self.register()
+        token = security.make_email_verification_token(user)
         self.assertEqual(self.client.post("/api/auth/verify-email/", {"token": "junk"}).status_code, 400)
         with override_settings(EMAIL_VERIFICATION_MAX_AGE=-1):
             self.assertEqual(self.client.post("/api/auth/verify-email/", {"token": token}).status_code, 400)
@@ -242,8 +291,7 @@ class PasswordResetTests(APITestCase):
             })
 
     def test_full_reset_flow_signs_out_other_devices(self):
-        self.client.post("/api/auth/login/", {"email": "asha@example.com",
-                                              "password": REGISTER["password"]})
+        self.assertEqual(_full_login(self).status_code, 200)
         old = {"refresh": self.client.cookies["ms_refresh"].value}
         res = self.request_reset("ASHA@example.com")
         self.assertEqual(res.status_code, 200)
@@ -254,9 +302,10 @@ class PasswordResetTests(APITestCase):
         self.assertIn("password was changed", mail.outbox[-1].subject.lower())
 
         # new password works, old refresh token is dead, link can't be reused
-        login = self.client.post("/api/auth/login/", {"email": "asha@example.com",
-                                                      "password": "New-Metrology#2027"})
-        self.assertEqual(login.status_code, 200)
+        self.assertEqual(self.client.post("/api/auth/login/", {
+            "email": "asha@example.com", "password": REGISTER["password"]}).status_code, 401)
+        login = _full_login(self, password="New-Metrology#2027")
+        self.assertEqual(login.status_code, 200, login.json())
         self.assertEqual(self.client.post("/api/auth/token/refresh/",
                                           {"refresh": old["refresh"]}).status_code, 401)
         self.assertEqual(self.confirm(uid, token, "Another-Pass#2028").status_code, 400)
@@ -295,8 +344,7 @@ class ChangePasswordAndProfileTests(APITestCase):
         _user("other@example.com")
 
     def test_change_password(self):
-        old = self.client.post("/api/auth/login/", {"email": "asha@example.com",
-                                                    "password": REGISTER["password"]}).json()
+        old = _full_login(self).json()
         old["refresh"] = self.client.cookies["ms_refresh"].value
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {old['access']}")
         url = "/api/auth/change-password/"
@@ -359,3 +407,134 @@ class LoginLockoutTests(APITestCase):
         self.assertEqual(self.login(REGISTER["password"]).status_code, 200)
         for _ in range(4):
             self.assertEqual(self.login("wrong").status_code, 401)
+
+
+class LoginOtpTests(APITestCase):
+    """Password + emailed one-time code (accounts/otp.py)."""
+
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user(
+            email="asha@example.com", username="asha", password=REGISTER["password"],
+            first_name="Asha", last_name="Rao", email_verified=True,
+        )
+
+    def start(self):
+        res = _start_login(self)
+        self.assertEqual(res.status_code, 200, res.json())
+        return res.json()
+
+    def verify(self, challenge, code):
+        return self.client.post("/api/auth/otp/verify/", {"challenge": challenge, "code": code})
+
+    def resend(self, challenge):
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post("/api/auth/otp/resend/", {"challenge": challenge})
+
+    def test_password_alone_does_not_sign_in(self):
+        body = self.start()
+        self.assertEqual((body["otp_required"], body["purpose"], body["code_length"]), (True, "login", 6))
+        self.assertNotIn("access", body)
+        self.assertNotIn("ms_refresh", self.client.cookies)
+        self.assertIn("sign-in code", mail.outbox[-1].subject)
+        self.assertEqual(mail.outbox[-1].to, ["asha@example.com"])
+
+    def test_code_signs_in_once(self):
+        body = self.start()
+        code = _code_from_last_email()
+        res = self.verify(body["challenge"], code)
+        self.assertEqual(res.status_code, 200, res.json())
+        self.assertEqual(res.json()["user"]["email"], "asha@example.com")
+        self.assertTrue(self.client.cookies["ms_refresh"]["httponly"])
+        again = self.verify(body["challenge"], code)
+        self.assertEqual((again.status_code, again.json()["code"]), (400, "otp_session_invalid"))
+
+    def test_code_with_spaces_is_accepted(self):
+        body = self.start()
+        code = _code_from_last_email()
+        self.assertEqual(self.verify(body["challenge"], f"{code[:3]} {code[3:]}").status_code, 200)
+
+    def test_wrong_codes_count_down_then_lock(self):
+        body = self.start()
+        right = _code_from_last_email()
+        wrong = "000000" if right != "000000" else "111111"
+        for left in (4, 3, 2, 1):
+            res = self.verify(body["challenge"], wrong)
+            self.assertEqual((res.status_code, res.json()["code"], res.json()["attempts_left"]),
+                             (400, "otp_invalid", left))
+        self.assertEqual(self.verify(body["challenge"], wrong).json()["code"], "otp_locked")
+        # even the right code no longer works for this code
+        self.assertEqual(self.verify(body["challenge"], right).json()["code"], "otp_locked")
+
+    @override_settings(OTP_TTL_SECONDS=0)
+    def test_expired_code(self):
+        body = self.start()
+        res = self.verify(body["challenge"], _code_from_last_email())
+        self.assertEqual((res.status_code, res.json()["code"]), (400, "otp_expired"))
+
+    def test_resend_waits_for_cooldown(self):
+        body = self.start()
+        res = self.resend(body["challenge"])
+        self.assertEqual((res.status_code, res.json()["code"]), (429, "otp_resend_wait"))
+        self.assertGreater(res.json()["resend_in"], 0)
+
+    @override_settings(OTP_RESEND_COOLDOWN_SECONDS=0, OTP_MAX_SENDS=3)
+    def test_resend_replaces_the_code_and_is_limited(self):
+        body = self.start()
+        first = _code_from_last_email()
+        res = self.resend(body["challenge"])
+        self.assertEqual(res.status_code, 200, res.json())
+        self.assertEqual(res.json()["challenge"], body["challenge"])
+        second = _code_from_last_email()
+        if first != second:     # (1 in a million they match)
+            self.assertEqual(self.verify(body["challenge"], first).json()["code"], "otp_invalid")
+        self.assertEqual(self.resend(body["challenge"]).status_code, 200)            # 3rd code
+        limited = self.resend(body["challenge"])
+        self.assertEqual((limited.status_code, limited.json()["code"]), (429, "otp_resend_limit"))
+        self.assertEqual(self.verify(body["challenge"], _code_from_last_email()).status_code, 200)
+
+    def test_new_sign_in_cancels_the_previous_code(self):
+        old = self.start()
+        old_code = _code_from_last_email()
+        self.start()
+        res = self.verify(old["challenge"], old_code)
+        self.assertEqual(res.json()["code"], "otp_session_invalid")
+
+    def test_code_is_stored_only_as_a_hash(self):
+        self.start()
+        code = _code_from_last_email()
+        row = OneTimeCode.objects.get(user=self.user, used_at__isnull=True)
+        self.assertNotIn(code, row.code_hash)
+        self.assertEqual(len(row.code_hash), 64)
+        log = EmailLog.objects.get(kind="login_code")
+        self.assertNotIn(code, log.body)
+
+    def test_unknown_challenge(self):
+        res = self.verify("not-a-real-challenge", "123456")
+        self.assertEqual((res.status_code, res.json()["code"]), (400, "otp_session_invalid"))
+
+    def test_deactivated_user_cannot_finish(self):
+        body = self.start()
+        User.objects.filter(pk=self.user.pk).update(is_active=False)
+        res = self.verify(body["challenge"], _code_from_last_email())
+        self.assertEqual(res.json()["code"], "otp_session_invalid")
+
+    @override_settings(LOGIN_OTP_ENABLED=False)
+    def test_setting_can_turn_off_the_login_code(self):
+        res = _start_login(self)
+        self.assertEqual(res.status_code, 200, res.json())
+        self.assertIn("access", res.json())
+        self.assertNotIn("otp_required", res.json())
+
+    def test_codes_in_hindi(self):
+        from notifications import i18n
+
+        i18n.MISSING.clear()
+        User.objects.filter(pk=self.user.pk).update(preferred_language="hi")
+        self.start()
+        self.assertIn("साइन-इन कोड", mail.outbox[-1].subject)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post("/api/auth/register/", {**REGISTER, "email": "ravi@example.com",
+                                                     "username": "ravi", "preferred_language": "hi"})
+        self.assertIn("सत्यापन कोड", mail.outbox[-1].subject)
+        self.assertEqual(i18n.MISSING, set())

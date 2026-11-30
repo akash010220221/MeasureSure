@@ -209,4 +209,12 @@ HI = {
     "1 hour": "1 घंटे",
     "{n} hours": "{n} घंटे",
     "{n} days": "{n} दिन",
+    # ── one-time codes (accounts/emails.py send_otp_email) ──
+    "Your MeasureSure verification code": "आपका MeasureSure सत्यापन कोड",
+    "Thanks for registering with MeasureSure. Enter this code to verify your email address and activate your account.": "MeasureSure पर पंजीकरण के लिए धन्यवाद। अपना ईमेल पता सत्यापित करने और खाता सक्रिय करने के लिए यह कोड दर्ज करें।",
+    "The code expires in {minutes} minutes. If you did not create an account, you can ignore this email.": "यह कोड {minutes} मिनट में समाप्त हो जाएगा। यदि आपने खाता नहीं बनाया है, तो इस ईमेल को अनदेखा करें।",
+    "Your MeasureSure sign-in code": "आपका MeasureSure साइन-इन कोड",
+    "Your sign-in code": "आपका साइन-इन कोड",
+    "Someone (hopefully you) entered your password to sign in to MeasureSure. Enter this code to finish signing in.": "किसी ने (उम्मीद है आपने) MeasureSure में साइन इन करने के लिए आपका पासवर्ड दर्ज किया है। साइन इन पूरा करने के लिए यह कोड दर्ज करें।",
+    "The code expires in {minutes} minutes. Never share it - MeasureSure staff will never ask for it. If this wasn't you, change your password straight away.":"यह कोड {minutes} मिनट में समाप्त हो जाएगा। इसे कभी किसी से साझा न करें - MeasureSure के कर्मचारी इसे कभी नहीं माँगेंगे। यदि यह आप नहीं थे, तो तुरंत अपना पासवर्ड बदलें।",
 }
