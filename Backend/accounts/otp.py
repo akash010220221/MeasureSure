@@ -56,7 +56,7 @@ def _hash(challenge, code):
 
 
 def mask_email(email):
-    """'akash.singh@gmail.com' → 'ak•••••••@gmail.com' (enough to recognise it)."""
+    """'asha.rao@example.com' → 'as••••••@example.com' (enough to recognise it)."""
     local, _, domain = email.partition("@")
     keep = 1 if len(local) <= 3 else 2
     return f"{local[:keep]}{'•' * max(3, len(local) - keep)}@{domain}"

@@ -14,7 +14,7 @@ httpOnly cookie).
 
 | Area | What it does |
 |---|---|
-| Accounts | Email login, email verification, forgot / change password, profile; roles **Applicant**, **Verification Officer**, **Administrator**; login lockout after 5 wrong passwords |
+| Accounts | Registration verified with a 6-digit emailed code (OTP), email + password login, forgot password with an emailed code, change password, profile; roles **Applicant**, **Verification Officer**, **Administrator**; login lockout after 5 wrong passwords |
 | Applications | Register an instrument (category, accuracy class, Max / Min / e), apply, upload documents (PDF/JPG/PNG), pay the fee (challan / UTR), track status, withdraw |
 | Officer workflow | Officer Desk queue, Submitted → Under Review → Inspection Scheduled → Approved / Rejected; admin assigns officers; full audit trail |
 | Inspection | Schedule / reschedule, record readings, **MPE calculated automatically** for weighing instruments (OIML R 76; ×2 for in-service inspection), PASS/FAIL, seal number |
@@ -225,7 +225,7 @@ Checklist:
   (30 min) is kept only in memory.
 - Uploaded documents are private: stored under `Backend/media/` with random
   names and downloadable only through the API by the applicant or staff.
-- Password-reset and verification links are never stored in the email log.
+- One-time codes and old-style reset / verification links are never stored in the email log.
 - **One-time codes (OTP)** are emailed in two places:
   - *Registration* - a 6-digit code verifies the address and signs the user in.
     After that, signing in needs only the password. (Someone who never entered the
