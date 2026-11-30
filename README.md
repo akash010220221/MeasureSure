@@ -45,6 +45,55 @@ Frontend/                React app (Vite)
 
 ---
 
+## Quick start with Docker
+
+Runs the whole stack — PostgreSQL, Django (gunicorn), nginx serving the React app,
+and the daily certificate-expiry reminder job — with one command. Needs Docker
+Desktop (or Docker Engine + Compose v2).
+
+```
+cp .env.docker.example .env        # Windows PowerShell: copy .env.docker.example .env
+# edit .env: set SECRET_KEY, POSTGRES_PASSWORD and (optionally) DJANGO_SUPERUSER_EMAIL / _PASSWORD
+docker compose up -d --build
+```
+
+| What | URL |
+|---|---|
+| Website | http://localhost:8080 |
+| Django admin | http://localhost:8080/admin/ |
+| API | http://localhost:8080/api/ |
+
+Everything is served from one port: nginx forwards `/api/` and `/admin/` to Django,
+so the app and the API share one origin (required by the SameSite=Strict refresh
+cookie). The backend's port 8000 is not published. Change the port with `APP_PORT`
+and keep `PUBLIC_URL` in sync.
+
+**Admin account.** If `DJANGO_SUPERUSER_EMAIL` and `DJANGO_SUPERUSER_PASSWORD` are set
+in `.env`, that admin is created on start-up (once). Otherwise:
+`docker compose exec backend python manage.py createsuperuser`
+
+Useful commands:
+
+```
+docker compose logs -f backend                      # app log (emails print here when EMAIL_HOST is empty)
+docker compose exec backend python manage.py <cmd>  # any management command
+docker compose up -d --build                        # rebuild after code or VITE_* changes
+docker compose down                                 # stop (data is kept)
+docker compose down -v                              # stop AND delete the database + uploads
+```
+
+Data lives in the named volumes `pgdata` (database) and `media` (uploaded documents).
+The Docker database is separate from your local PostgreSQL; to move existing data
+across, `pg_dump` it locally and restore with
+`docker compose exec -T db psql -U measuresure measuresure < dump.sql`.
+
+Notes: the stack runs with `DEBUG=False` over plain HTTP, which browsers accept for
+`localhost`. To expose it on a network or the internet, put it behind HTTPS and set
+the HTTPS block in `.env` (`SECURE_SSL_REDIRECT`, `JWT_COOKIE_SECURE`,
+`BEHIND_HTTPS_PROXY`, `SECURE_HSTS_SECONDS`), plus `ALLOWED_HOSTS` and `PUBLIC_URL`.
+
+---
+
 ## Local setup (Windows)
 
 ### 1. Prerequisites

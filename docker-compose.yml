@@ -1,0 +1,122 @@
+# MeasureSure — full stack in containers.
+#
+#   cp .env.docker.example .env      # then set SECRET_KEY and POSTGRES_PASSWORD
+#   docker compose up -d --build
+#   open http://localhost:8080
+#
+# Services: PostgreSQL, Django (gunicorn), nginx serving the React app and
+# proxying /api + /admin, and a small job that sends certificate-expiry
+# reminders once a day. Data lives in named volumes (pgdata, media).
+
+name: measuresure
+
+x-backend-env: &backend-env
+  SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env (see .env.docker.example)}
+  DEBUG: "False"
+  ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
+  CSRF_TRUSTED_ORIGINS: ${PUBLIC_URL:-http://localhost:8080}
+  CORS_ALLOWED_ORIGINS: ${PUBLIC_URL:-http://localhost:8080}
+  FRONTEND_URL: ${PUBLIC_URL:-http://localhost:8080}
+  TIME_ZONE: ${TIME_ZONE:-Asia/Kolkata}
+
+  DB_NAME: ${POSTGRES_DB:-measuresure}
+  DB_USER: ${POSTGRES_USER:-measuresure}
+  DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+  DB_HOST: db
+  DB_PORT: "5432"
+
+  # Plain HTTP by default (local use). Behind an HTTPS proxy set
+  # SECURE_SSL_REDIRECT=True, JWT_COOKIE_SECURE=True, BEHIND_HTTPS_PROXY=True
+  # and a real SECURE_HSTS_SECONDS.
+  SECURE_SSL_REDIRECT: ${SECURE_SSL_REDIRECT:-False}
+  JWT_COOKIE_SECURE: ${JWT_COOKIE_SECURE:-False}
+  BEHIND_HTTPS_PROXY: ${BEHIND_HTTPS_PROXY:-False}
+  SECURE_HSTS_SECONDS: ${SECURE_HSTS_SECONDS:-0}
+
+  # Email (leave EMAIL_HOST empty to print emails in the backend log instead)
+  EMAIL_HOST: ${EMAIL_HOST:-}
+  EMAIL_PORT: ${EMAIL_PORT:-587}
+  EMAIL_USE_TLS: ${EMAIL_USE_TLS:-True}
+  EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+  EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+  DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-}
+  SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+
+  CERTIFICATE_VALIDITY_MONTHS: ${CERTIFICATE_VALIDITY_MONTHS:-12}
+  PAYMENT_INSTRUCTIONS: ${PAYMENT_INSTRUCTIONS:-}
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-measuresure}
+      POSTGRES_USER: ${POSTGRES_USER:-measuresure}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build: ./Backend
+    image: measuresure-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *backend-env
+      # Optional: first admin account, created once on start-up
+      DJANGO_SUPERUSER_EMAIL: ${DJANGO_SUPERUSER_EMAIL:-}
+      DJANGO_SUPERUSER_PASSWORD: ${DJANGO_SUPERUSER_PASSWORD:-}
+    volumes:
+      - media:/app/media
+      - static:/app/staticfiles
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/status/', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  # Daily certificate-expiry reminders (30 / 7 days before, and after expiry)
+  reminders:
+    image: measuresure-backend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      <<: *backend-env
+      SKIP_MIGRATE: "1"
+    volumes:
+      - media:/app/media
+    command: ["sh", "-c", "while true; do python manage.py send_expiry_reminders; sleep 86400; done"]
+
+  frontend:
+    build:
+      context: ./Frontend
+      args:
+        VITE_AUTHORITY_NAME: ${VITE_AUTHORITY_NAME:-}
+        VITE_HELPLINE: ${VITE_HELPLINE:-}
+        VITE_SUPPORT_EMAIL: ${VITE_SUPPORT_EMAIL:-}
+        VITE_OFFICE_ADDRESS: ${VITE_OFFICE_ADDRESS:-}
+        VITE_OFFICE_HOURS: ${VITE_OFFICE_HOURS:-}
+    image: measuresure-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8080}:80"
+    volumes:
+      - static:/usr/share/nginx/static:ro
+
+volumes:
+  pgdata:
+  media:
+  static:

@@ -1,0 +1,16 @@
+venv/
+.venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+media/
+staticfiles/
+logs/
+*.log
+*.sqlite3
+scripts/*.bat
+Dockerfile
+.dockerignore
