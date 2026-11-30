@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertCircle, ArrowLeft, CheckCircle2, Clock, Loader2, RotateCcw } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { parseApiError } from "../../api";
 import { useT } from "../../i18n";
+import CodeInput from "./CodeInput";
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
@@ -47,7 +48,7 @@ export default function OtpForm({ info, onVerified, onBack, backLabel }) {
   const [expiresIn, setExpiresIn] = useState(info.expires_in ?? 600);
   const [resendsLeft, setResendsLeft] = useState(info.resends_left ?? 4);
   const [shake, setShake] = useState(0);
-  const refs = useRef([]);
+  const [focusKey, setFocusKey] = useState(0);         // bump to refocus the first box
 
   // One tick per second drives both countdowns
   useEffect(() => {
@@ -58,7 +59,6 @@ export default function OtpForm({ info, onVerified, onBack, backLabel }) {
     return () => clearInterval(id);
   }, []);
 
-  const focusBox = (i) => requestAnimationFrame(() => refs.current[i]?.focus());
   const dead = error?.code === "otp_session_invalid" || error?.code === "otp_resend_limit";
 
   const submit = async (code) => {
@@ -74,57 +74,13 @@ export default function OtpForm({ info, onVerified, onBack, backLabel }) {
       setDigits(empty());
       setShake((n) => n + 1);
       setBusy(false);
-      focusBox(0);
+      setFocusKey((k) => k + 1);
     }
   };
 
   const update = (next) => {
     setDigits(next);
     if (error) setError(null);
-    if (next.every(Boolean)) submit(next.join(""));
-  };
-
-  // Write `raw` digits from box `start` onward (typing, paste, or OS autofill)
-  const fill = (start, raw) => {
-    const next = [...digits];
-    for (let k = 0; k < raw.length && start + k < length; k++) next[start + k] = raw[k];
-    focusBox(Math.min(start + raw.length, length - 1));
-    update(next);
-  };
-
-  const onChange = (i, e) => {
-    let raw = e.target.value.replace(/\D/g, "");
-    if (!raw) {
-      const next = [...digits];
-      next[i] = "";
-      setDigits(next);
-      return;
-    }
-    if (raw.length === 2 && digits[i]) raw = raw.replace(digits[i], "") || raw.slice(-1); // typed over a digit
-    fill(i, raw);
-  };
-
-  const onKeyDown = (i, e) => {
-    if (e.key === "Backspace" && !digits[i] && i > 0) {
-      e.preventDefault();
-      const next = [...digits];
-      next[i - 1] = "";
-      setDigits(next);
-      focusBox(i - 1);
-    } else if (e.key === "ArrowLeft" && i > 0) {
-      e.preventDefault();
-      focusBox(i - 1);
-    } else if (e.key === "ArrowRight" && i < length - 1) {
-      e.preventDefault();
-      focusBox(i + 1);
-    }
-  };
-
-  const onPaste = (i, e) => {
-    const raw = e.clipboardData.getData("text").replace(/\D/g, "");
-    if (!raw) return;
-    e.preventDefault();
-    fill(raw.length >= length ? 0 : i, raw);
   };
 
   const resend = async () => {
@@ -138,7 +94,7 @@ export default function OtpForm({ info, onVerified, onBack, backLabel }) {
       setResendsLeft(data.resends_left);
       setDigits(empty());
       setNotice(t("A new code has been sent to {email}.", { email: info.email_hint }));
-      focusBox(0);
+      setFocusKey((k) => k + 1);
     } catch (err) {
       const data = err.response?.data || {};
       if (data.code === "otp_resend_wait") setResendIn(data.resend_in || 30);
@@ -160,33 +116,8 @@ export default function OtpForm({ info, onVerified, onBack, backLabel }) {
       </p>
 
       <form onSubmit={(e) => { e.preventDefault(); if (complete) submit(digits.join("")); }} className="space-y-5">
-        <fieldset disabled={busy || dead}>
-          <legend className="sr-only">{t("Verification code")}</legend>
-          <div key={shake} className={`flex justify-between gap-2 sm:gap-3 ${shake ? "animate-shake" : ""}`}>
-            {digits.map((d, i) => (
-              <input
-                key={i}
-                ref={(el) => { refs.current[i] = el; }}
-                value={d}
-                onChange={(e) => onChange(i, e)}
-                onKeyDown={(e) => onKeyDown(i, e)}
-                onPaste={(e) => onPaste(i, e)}
-                onFocus={(e) => e.target.select()}
-                inputMode="numeric"
-                pattern="[0-9]*"
-                autoComplete={i === 0 ? "one-time-code" : "off"}
-                autoFocus={i === 0}
-                aria-label={t("Digit {i} of {n}", { i: i + 1, n: length })}
-                aria-invalid={Boolean(error) || undefined}
-                className={`h-14 w-full min-w-0 rounded-xl border bg-surface text-center font-mono text-2xl font-semibold
-                  text-ink shadow-xs transition-all duration-150 focus:outline-none focus:ring-4 sm:h-16
-                  ${error ? "border-red-300 focus:border-danger focus:ring-red-500/10"
-                    : d ? "border-primary/50 focus:border-primary focus:ring-primary/10"
-                      : "border-line focus:border-primary focus:ring-primary/10"}`}
-              />
-            ))}
-          </div>
-        </fieldset>
+        <CodeInput length={length} value={digits} onChange={update} onComplete={submit}
+          disabled={busy || dead} invalid={Boolean(error)} shake={shake} focusKey={focusKey} />
 
         {error && (
           <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">

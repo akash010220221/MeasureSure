@@ -44,8 +44,9 @@ x-backend-env: &backend-env
   DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-}
   SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
 
-  # Emailed one-time code after the password at every sign-in (registration always uses one)
-  LOGIN_OTP_ENABLED: ${LOGIN_OTP_ENABLED:-True}
+  # Extra emailed code after the password at every sign-in (off by default; registration
+  # and forgot password always use a code)
+  LOGIN_OTP_ENABLED: ${LOGIN_OTP_ENABLED:-False}
 
   CERTIFICATE_VALIDITY_MONTHS: ${CERTIFICATE_VALIDITY_MONTHS:-12}
   PAYMENT_INSTRUCTIONS: ${PAYMENT_INSTRUCTIONS:-}

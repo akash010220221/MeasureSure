@@ -85,8 +85,9 @@ class OneTimeCode(models.Model):
     """
 
     class Purpose(models.TextChoices):
-        REGISTER = "register", "Verify email"
-        LOGIN    = "login",    "Sign in"
+        REGISTER = "register",       "Verify email"
+        LOGIN    = "login",          "Sign in"
+        RESET    = "reset_password", "Reset password"
 
     user         = models.ForeignKey(User, on_delete=models.CASCADE, related_name="one_time_codes")
     purpose      = models.CharField(max_length=20, choices=Purpose.choices)

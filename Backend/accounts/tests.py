@@ -1,9 +1,11 @@
 import re
+from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.cache import cache
 from django.test import override_settings
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from notifications.models import EmailLog
@@ -34,10 +36,11 @@ def _start_login(test, email="asha@example.com", password=REGISTER["password"]):
 
 
 def _full_login(test, email="asha@example.com", password=REGISTER["password"]):
-    """Password + emailed code → the final { access, user } response."""
+    """Sign in all the way → the final { access, user } response (entering a code if asked)."""
     res = _start_login(test, email, password)
     test.assertEqual(res.status_code, 200, res.json())
-    test.assertTrue(res.json()["otp_required"])
+    if not res.json().get("otp_required"):
+        return res
     return test.client.post("/api/auth/otp/verify/",
                             {"challenge": res.json()["challenge"], "code": _code_from_last_email()})
 
@@ -104,6 +107,18 @@ class AuthFlowTests(APITestCase):
             "/api/auth/login/", {"email": "asha@example.com", "password": "nope"}
         )
         self.assertEqual(res.status_code, 401)
+
+    def test_verified_user_signs_in_with_password_only(self):
+        """Codes are only for registration and forgot password, not every sign-in."""
+        self.client.post("/api/auth/register/", REGISTER)
+        User.objects.filter(username="asha").update(email_verified=True)
+        mail.outbox.clear()
+        res = _start_login(self)
+        self.assertEqual(res.status_code, 200, res.json())
+        self.assertIn("access", res.json())
+        self.assertNotIn("otp_required", res.json())
+        self.assertTrue(self.client.cookies["ms_refresh"].value)
+        self.assertEqual(mail.outbox, [])
 
 
 def _user(email, role="applicant"):
@@ -175,14 +190,6 @@ class AdminUserManagementTests(APITestCase):
 
 
 # -- Phase 1: verification, password reset, change password, lockout -----------
-
-LINK_RE = re.compile(r"http://localhost:5173/(\S+)")
-
-
-def _link_from_last_email():
-    """Path after FRONTEND_URL in the most recent email's text body."""
-    return LINK_RE.findall(mail.outbox[-1].body)[0]
-
 
 class EmailVerificationTests(APITestCase):
     def setUp(self):
@@ -273,6 +280,10 @@ class EmailVerificationTests(APITestCase):
 
 
 class PasswordResetTests(APITestCase):
+    """Forgot password with an emailed one-time code."""
+
+    NEW = "New-Metrology#2027"
+
     def setUp(self):
         cache.clear()
         self.user = User.objects.create_user(
@@ -284,49 +295,119 @@ class PasswordResetTests(APITestCase):
         with self.captureOnCommitCallbacks(execute=True):
             return self.client.post("/api/auth/password-reset/", {"email": email})
 
-    def confirm(self, uid, token, password="New-Metrology#2027", password2=None):
+    def confirm(self, code, password=None, password2=None, email="asha@example.com"):
+        password = password or self.NEW
         with self.captureOnCommitCallbacks(execute=True):
             return self.client.post("/api/auth/password-reset/confirm/", {
-                "uid": uid, "token": token, "password": password, "password2": password2 or password,
+                "email": email, "code": code, "password": password, "password2": password2 or password,
             })
 
     def test_full_reset_flow_signs_out_other_devices(self):
         self.assertEqual(_full_login(self).status_code, 200)
         old = {"refresh": self.client.cookies["ms_refresh"].value}
-        res = self.request_reset("ASHA@example.com")
-        self.assertEqual(res.status_code, 200)
-        _, uid, token = _link_from_last_email().split("/")      # reset-password/<uid>/<token>
 
-        res = self.confirm(uid, token)
+        res = self.request_reset("ASHA@example.com")
+        self.assertEqual(res.status_code, 200, res.json())
+        self.assertEqual((res.json()["email_hint"], res.json()["code_length"]), ("as•••@example.com", 6))
+        self.assertIn("password reset code", mail.outbox[-1].subject)
+        code = _code_from_last_email()
+
+        res = self.confirm(code)
         self.assertEqual(res.status_code, 200, res.json())
         self.assertIn("password was changed", mail.outbox[-1].subject.lower())
 
-        # new password works, old refresh token is dead, link can't be reused
+        # old password is dead, new one signs straight in (no code), old session revoked
         self.assertEqual(self.client.post("/api/auth/login/", {
             "email": "asha@example.com", "password": REGISTER["password"]}).status_code, 401)
-        login = _full_login(self, password="New-Metrology#2027")
+        login = _full_login(self, password=self.NEW)
         self.assertEqual(login.status_code, 200, login.json())
+        self.assertIn("access", login.json())
         self.assertEqual(self.client.post("/api/auth/token/refresh/",
                                           {"refresh": old["refresh"]}).status_code, 401)
-        self.assertEqual(self.confirm(uid, token, "Another-Pass#2028").status_code, 400)
+        # the code works once
+        self.assertEqual(self.confirm(code, "Another-Pass#2028").json()["code"], "otp_invalid")
 
     def test_unknown_email_gets_same_answer_and_no_mail(self):
+        strip = lambda r: {k: v for k, v in r.json().items() if k != "email_hint"}  # noqa: E731
         known = self.request_reset()
+        real_code = _code_from_last_email()
         mail.outbox.clear()
         unknown = self.request_reset("ghost@example.com")
-        self.assertEqual(known.json(), unknown.json())
+        self.assertEqual(strip(known), strip(unknown))
         self.assertEqual(mail.outbox, [])
+        # and a guessed code for it fails exactly like a wrong code for a real account
+        ghost = self.confirm("123456", email="ghost@example.com")
+        wrong = self.confirm("000000" if real_code != "000000" else "111111")
+        self.assertEqual((ghost.status_code, ghost.json()), (wrong.status_code, wrong.json()))
 
-    def test_weak_or_mismatched_new_password(self):
+    def test_weak_or_mismatched_password_keeps_the_code(self):
         self.request_reset()
-        _, uid, token = _link_from_last_email().split("/")
-        self.assertEqual(self.confirm(uid, token, "12345678").status_code, 400)
-        self.assertEqual(self.confirm(uid, token, "New-Metrology#2027", "Different#2027").status_code, 400)
+        code = _code_from_last_email()
+        self.assertIn("password", self.confirm(code, "12345678").json())
+        self.assertIn("password2", self.confirm(code, self.NEW, "Different#2027").json())
+        self.assertTrue(User.objects.get(pk=self.user.pk).check_password(REGISTER["password"]))
+        self.assertEqual(self.confirm(code).status_code, 200)        # code still valid
+
+    def test_wrong_codes_lock_the_code(self):
+        self.request_reset()
+        right = _code_from_last_email()
+        wrong = "000000" if right != "000000" else "111111"
+        for _ in range(5):
+            res = self.confirm(wrong)
+            self.assertEqual((res.status_code, res.json()["code"]), (400, "otp_invalid"))
+        self.assertEqual(self.confirm(right).json()["code"], "otp_invalid")
         self.assertTrue(User.objects.get(pk=self.user.pk).check_password(REGISTER["password"]))
 
-    def test_reset_link_not_stored_in_email_log(self):
+    @override_settings(OTP_TTL_SECONDS=0)
+    def test_expired_code(self):
         self.request_reset()
-        self.assertNotIn("reset-password/", EmailLog.objects.get(kind="password_reset").body)
+        self.assertEqual(self.confirm(_code_from_last_email()).json()["code"], "otp_invalid")
+
+    def test_resend_waits_for_cooldown_then_replaces_the_code(self):
+        self.request_reset()
+        first = _code_from_last_email()
+        self.request_reset()                                   # within 60 s: nothing new sent
+        self.assertEqual(len(mail.outbox), 1)
+        OneTimeCode.objects.update(last_sent_at=timezone.now() - timedelta(minutes=2))
+        self.request_reset()
+        self.assertEqual(len(mail.outbox), 2)
+        second = _code_from_last_email()
+        if first != second:
+            self.assertEqual(self.confirm(first).json()["code"], "otp_invalid")
+        self.assertEqual(self.confirm(second).status_code, 200)
+
+    @override_settings(OTP_RESEND_COOLDOWN_SECONDS=0, OTP_RESET_MAX_PER_HOUR=2)
+    def test_codes_per_hour_are_capped(self):
+        for _ in range(4):
+            self.request_reset()
+        self.assertEqual(len(mail.outbox), 2)
+
+    def test_reset_code_cannot_open_a_session(self):
+        self.request_reset()
+        row = OneTimeCode.objects.get(user=self.user, purpose="reset_password")
+        res = self.client.post("/api/auth/otp/verify/", {"challenge": row.challenge, "code": _code_from_last_email()})
+        self.assertEqual((res.status_code, res.json()["code"]), (400, "otp_session_invalid"))
+        self.assertNotIn("ms_refresh", self.client.cookies)
+
+    def test_reset_verifies_an_unverified_email(self):
+        User.objects.filter(pk=self.user.pk).update(email_verified=False)
+        self.request_reset()
+        self.assertEqual(self.confirm(_code_from_last_email()).status_code, 200)
+        self.assertTrue(User.objects.get(pk=self.user.pk).email_verified)
+
+    def test_reset_code_not_stored_in_email_log(self):
+        self.request_reset()
+        log = EmailLog.objects.get(kind="password_reset_code")
+        self.assertIn("Not stored", log.body)
+        self.assertFalse(CODE_RE.search(log.body))
+
+    def test_legacy_reset_link_still_works(self):
+        uid, token = security.make_password_reset_link_parts(self.user)
+        with self.captureOnCommitCallbacks(execute=True):
+            res = self.client.post("/api/auth/password-reset/confirm/", {
+                "uid": uid, "token": token, "password": self.NEW, "password2": self.NEW})
+        self.assertEqual(res.status_code, 200, res.json())
+        self.assertTrue(User.objects.get(pk=self.user.pk).check_password(self.NEW))
 
     def test_reset_requests_are_rate_limited(self):
         codes = [self.client.post("/api/auth/password-reset/", {"email": "x@example.com"}).status_code
@@ -409,8 +490,9 @@ class LoginLockoutTests(APITestCase):
             self.assertEqual(self.login("wrong").status_code, 401)
 
 
+@override_settings(LOGIN_OTP_ENABLED=True)
 class LoginOtpTests(APITestCase):
-    """Password + emailed one-time code (accounts/otp.py)."""
+    """Optional second step: password + emailed code at every sign-in (LOGIN_OTP_ENABLED)."""
 
     def setUp(self):
         cache.clear()

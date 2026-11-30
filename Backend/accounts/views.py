@@ -16,13 +16,14 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from . import otp, security
 from .models import OneTimeCode
 from .cookies import clear_refresh_cookie, new_session, refresh_from_request, set_refresh_cookie
-from .emails import send_password_changed_email, send_password_reset_email, send_verification_email
+from .emails import send_password_changed_email, send_verification_email
 from .permissions import IsAdminRole, IsOfficerOrAdmin
 from .serializers import (
     AdminUserSerializer,
     ChangePasswordSerializer,
     EmailOnlySerializer,
     OfficerSerializer,
+    PasswordResetCodeSerializer,
     PasswordResetConfirmSerializer,
     RegisterSerializer,
     UserProfileSerializer,
@@ -72,11 +73,11 @@ class LoginView(_PublicAuthView):
     """
     POST /api/auth/login/   { email, password }
 
-    Right password →
-      { otp_required: true, purpose: "login" | "verify_email", challenge, email_hint, … }
-      and a one-time code is emailed; finish at /api/auth/otp/verify/.
-      ("verify_email" when the address isn't verified yet: the same code verifies it.)
-      With LOGIN_OTP_ENABLED off, a verified user gets { access, user } straight away.
+    Right password, verified email → { access, user } (+ refresh cookie). Password only.
+    Right password, email not verified yet (registration code never entered) →
+      { otp_required: true, purpose: "verify_email", challenge, email_hint, … } and a code
+      is emailed; finish at /api/auth/otp/verify/ (verifies the email and signs in).
+    With LOGIN_OTP_ENABLED on, verified users also get a code step (purpose "login").
     - 401 wrong email/password
     - 429 {"code": "locked"} too many wrong passwords for this email recently
     Also rate-limited per IP address.
@@ -343,8 +344,9 @@ class ResendVerificationView(_PublicAuthView):
 
 class PasswordResetRequestView(_PublicAuthView):
     """
-    POST /api/auth/password-reset/  { email }
-    Always answers the same way, so it can't be used to find registered emails.
+    POST /api/auth/password-reset/  { email }  →  { message, email_hint, expires_in, resend_in, code_length }
+    Emails a one-time code (if the account exists). Always answers the same way, so it
+    can't be used to find registered emails. Posting again = "resend code".
     """
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "auth_email"
@@ -352,17 +354,28 @@ class PasswordResetRequestView(_PublicAuthView):
     def post(self, request):
         serializer = EmailOnlySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = User.objects.filter(email=serializer.validated_data["email"], is_active=True).first()
-        if user:
-            send_password_reset_email(user)
-        return Response({"message": "If an account exists for this email, a password reset "
-                                    "link has been sent. It expires in 1 hour."})
+        email = serializer.validated_data["email"]
+        otp.start_reset(email)
+        return Response({
+            "message": "If an account exists for this email, we have sent it a code to reset "
+                       "the password.",
+            **otp.reset_public_info(email),
+        })
 
 
 class PasswordResetConfirmView(_PublicAuthView):
-    """POST /api/auth/password-reset/confirm/  { uid, token, password, password2 }"""
+    """
+    POST /api/auth/password-reset/confirm/
+      { email, code, password, password2 }   - the emailed code (current flow)
+      { uid, token, password, password2 }    - a reset link emailed before codes were used
+    Wrong / expired codes all get the same 400 {"code": "otp_invalid"}.
+    """
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "otp_verify"
 
     def post(self, request):
+        if "code" in request.data:
+            return self._with_code(request)
         serializer = PasswordResetConfirmSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -375,16 +388,32 @@ class PasswordResetConfirmView(_PublicAuthView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         _check_new_password(data["password"], data["password2"], user)
+        return _finish_password_reset(user, data["password"])
 
-        with transaction.atomic():
-            user.set_password(data["password"])
-            # Receiving the link proves they own the address
-            user.email_verified = True
-            user.save(update_fields=["password", "email_verified"])
-            security.revoke_all_refresh_tokens(user)
-            send_password_changed_email(user)
-        security.clear_login_failures(user.email)
-        return Response({"message": "Your password has been reset. You can now sign in."})
+    def _with_code(self, request):
+        serializer = PasswordResetCodeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        # Check the new password first so a weak password doesn't use up the code
+        candidate = User.objects.filter(email=data["email"], is_active=True).first() or User(email=data["email"])
+        _check_new_password(data["password"], data["password2"], candidate)
+        try:
+            user = otp.verify_reset(data["email"], data["code"])
+        except otp.OtpError as exc:
+            return Response({"detail": exc.message, "code": exc.code}, status=status.HTTP_400_BAD_REQUEST)
+        return _finish_password_reset(user, data["password"])
+
+
+def _finish_password_reset(user, password):
+    with transaction.atomic():
+        user.set_password(password)
+        # Receiving the code / link proves they own the address
+        user.email_verified = True
+        user.save(update_fields=["password", "email_verified"])
+        security.revoke_all_refresh_tokens(user)
+        send_password_changed_email(user)
+    security.clear_login_failures(user.email)
+    return Response({"message": "Your password has been reset. You can now sign in."})
 
 
 # -- Change password (signed in) ----------------------------------------------

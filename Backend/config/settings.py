@@ -271,10 +271,12 @@ EMAIL_VERIFICATION_MAX_AGE = int(os.getenv("EMAIL_VERIFICATION_MAX_AGE", str(3 *
 LOGIN_FAILURE_LIMIT = int(os.getenv("LOGIN_FAILURE_LIMIT", "5"))
 LOGIN_LOCKOUT_MINUTES = int(os.getenv("LOGIN_LOCKOUT_MINUTES", "15"))
 
-# One-time codes (OTP) emailed at registration and sign-in (see accounts/otp.py).
-# Registration always uses a code to verify the email address; LOGIN_OTP_ENABLED
-# adds a code step after the password at every sign-in.
-LOGIN_OTP_ENABLED = _env_bool("LOGIN_OTP_ENABLED", True)
+# One-time codes (OTP) emailed by accounts/otp.py:
+#   * registration - always: the code verifies the email address (first sign-in),
+#   * forgot password - always: the code replaces the old reset link,
+#   * every sign-in - only if LOGIN_OTP_ENABLED (off: password alone signs in).
+LOGIN_OTP_ENABLED = _env_bool("LOGIN_OTP_ENABLED", False)
+OTP_RESET_MAX_PER_HOUR = int(os.getenv("OTP_RESET_MAX_PER_HOUR", "5"))   # reset codes per account
 OTP_LENGTH = 6
 OTP_TTL_SECONDS = int(os.getenv("OTP_TTL_SECONDS", str(10 * 60)))
 OTP_MAX_ATTEMPTS = int(os.getenv("OTP_MAX_ATTEMPTS", "5"))          # wrong guesses per code

@@ -207,6 +207,18 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
     password2 = serializers.CharField(write_only=True)
 
 
+class PasswordResetCodeSerializer(serializers.Serializer):
+    """Forgot password with the emailed one-time code."""
+
+    email     = serializers.EmailField()
+    code      = serializers.CharField(max_length=20)
+    password  = serializers.CharField(write_only=True)
+    password2 = serializers.CharField(write_only=True)
+
+    def validate_email(self, value):
+        return value.strip().lower()
+
+
 class VerifyEmailSerializer(serializers.Serializer):
     token = serializers.CharField()
 

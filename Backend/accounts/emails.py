@@ -33,7 +33,8 @@ def send_verification_email(user):
 
 
 def send_otp_email(user, code, purpose):
-    """The one-time code for registration ("register") or sign-in ("login")."""
+    """The one-time code for registration ("register"), forgot password ("reset_password")
+    or sign-in ("login")."""
     L = lang_of(user)
     minutes = max(1, round(settings.OTP_TTL_SECONDS / 60))
     if purpose == "register":
@@ -45,6 +46,17 @@ def send_otp_email(user, code, purpose):
             code=code,
             outro=tr(L, "The code expires in {minutes} minutes. If you did not create an account, you "
                         "can ignore this email.", minutes=minutes),
+        )
+    elif purpose == "reset_password":
+        content = EmailContent(
+            subject=tr(L, "Your MeasureSure password reset code"),
+            heading=tr(L, "Reset your MeasureSure password"),
+            intro=tr(L, "We received a request to reset the password for your account. Enter this code "
+                        "on the Forgot Password page to choose a new password."),
+            code=code,
+            outro=tr(L, "The code expires in {minutes} minutes. Never share it. If you did not ask for "
+                        "this, ignore this email - your password will not change.", minutes=minutes),
+            tone="warning",
         )
     else:
         content = EmailContent(
@@ -58,7 +70,8 @@ def send_otp_email(user, code, purpose):
                      minutes=minutes),
             tone="warning",
         )
-    kind = "email_verification_code" if purpose == "register" else "login_code"
+    kind = {"register": "email_verification_code", "reset_password": "password_reset_code"}.get(
+        purpose, "login_code")
     queue_email(kind, user, content, sensitive=True, force=True)
 
 

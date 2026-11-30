@@ -639,6 +639,19 @@ const HI = {
   "Your email address isn't verified yet. The code will verify it and sign you in.": "आपका ईमेल पता अभी सत्यापित नहीं है। यह कोड उसे सत्यापित करेगा और आपको साइन इन कर देगा।",
   "For your security, we've emailed you a one-time code.": "आपकी सुरक्षा के लिए, हमने आपको एक वन-टाइम कोड ईमेल किया है।",
   "Back to sign in": "साइन इन पर वापस जाएँ",
+  // ── Forgot password with a code ──
+  "Passwords do not match.": "पासवर्ड मेल नहीं खाते।",
+  "Your password has been reset. Sign in with your new password.": "आपका पासवर्ड रीसेट हो गया है। अपने नए पासवर्ड से साइन इन करें।",
+  "That code is not correct or has expired. Check it, or request a new code.": "यह कोड सही नहीं है या समाप्त हो गया है। इसे जाँचें, या नया कोड मँगाएँ।",
+  "If an account exists for {email}, a new code has been sent.": "यदि {email} के लिए खाता मौजूद है, तो नया कोड भेज दिया गया है।",
+  "Too many reset requests. Please wait a while before trying again.": "बहुत अधिक रीसेट अनुरोध। कृपया कुछ देर प्रतीक्षा करके फिर से प्रयास करें।",
+  "If an account exists for": "यदि इस ईमेल के लिए खाता मौजूद है:",
+  ", we've emailed it a {n}-digit code.": ", तो हमने उस पर {n} अंकों का कोड भेजा है।",
+  "Resetting…": "रीसेट किया जा रहा है…",
+  "Use a different email": "दूसरा ईमेल उपयोग करें",
+  "Enter the code we emailed you and choose a new password.": "ईमेल पर भेजा गया कोड दर्ज करें और नया पासवर्ड चुनें।",
+  "Enter your account email and we'll send you a code to reset your password.": "अपने खाते का ईमेल दर्ज करें, हम आपको पासवर्ड रीसेट करने के लिए एक कोड भेजेंगे।",
+  "Send code": "कोड भेजें",
 };
 
 export default HI;

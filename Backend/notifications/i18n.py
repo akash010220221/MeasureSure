@@ -215,6 +215,11 @@ HI = {
     "The code expires in {minutes} minutes. If you did not create an account, you can ignore this email.": "यह कोड {minutes} मिनट में समाप्त हो जाएगा। यदि आपने खाता नहीं बनाया है, तो इस ईमेल को अनदेखा करें।",
     "Your MeasureSure sign-in code": "आपका MeasureSure साइन-इन कोड",
     "Your sign-in code": "आपका साइन-इन कोड",
+    "Your MeasureSure password reset code": "आपका MeasureSure पासवर्ड रीसेट कोड",
+    "We received a request to reset the password for your account. Enter this code on the Forgot Password page to choose a new password.":
+        "हमें आपके खाते का पासवर्ड रीसेट करने का अनुरोध मिला है। नया पासवर्ड चुनने के लिए 'पासवर्ड भूल गए' पृष्ठ पर यह कोड दर्ज करें।",
+    "The code expires in {minutes} minutes. Never share it. If you did not ask for this, ignore this email - your password will not change.":
+        "यह कोड {minutes} मिनट में समाप्त हो जाएगा। इसे कभी किसी से साझा न करें। यदि आपने यह अनुरोध नहीं किया है, तो इस ईमेल को अनदेखा करें - आपका पासवर्ड नहीं बदलेगा।",
     "Someone (hopefully you) entered your password to sign in to MeasureSure. Enter this code to finish signing in.": "किसी ने (उम्मीद है आपने) MeasureSure में साइन इन करने के लिए आपका पासवर्ड दर्ज किया है। साइन इन पूरा करने के लिए यह कोड दर्ज करें।",
     "The code expires in {minutes} minutes. Never share it - MeasureSure staff will never ask for it. If this wasn't you, change your password straight away.":"यह कोड {minutes} मिनट में समाप्त हो जाएगा। इसे कभी किसी से साझा न करें - MeasureSure के कर्मचारी इसे कभी नहीं माँगेंगे। यदि यह आप नहीं थे, तो तुरंत अपना पासवर्ड बदलें।",
 }
