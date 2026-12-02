@@ -18,6 +18,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 import os
+from urllib.parse import parse_qs, unquote, urlparse
 from dotenv import load_dotenv
 
 load_dotenv(BASE_DIR / ".env")
@@ -98,17 +99,53 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
+# Set DATABASE_URL (e.g. Neon PostgreSQL) to override the individual DB_* settings.
 
-DATABASES = {
-    "default": {
+def _database_from_url(url: str) -> dict:
+    parsed = urlparse(url)
+    if parsed.scheme not in ("postgres", "postgresql", "postgresql+psycopg"):
+        raise ValueError(f"Unsupported DATABASE_URL scheme: {parsed.scheme!r}")
+
+    options = {k: v[-1] for k, v in parse_qs(parsed.query).items() if v}
+    host = parsed.hostname or ""
+    if "sslmode" not in options:
+        sslmode = os.getenv("DB_SSLMODE")
+        if sslmode:
+            options["sslmode"] = sslmode
+        elif host.endswith(".neon.tech"):
+            options["sslmode"] = "require"
+    options.setdefault("connect_timeout", int(os.getenv("DB_CONNECT_TIMEOUT", "15")))
+
+    return {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.getenv("DB_NAME"),
-        "USER": os.getenv("DB_USER"),
-        "PASSWORD": os.getenv("DB_PASSWORD"),
-        "HOST": os.getenv("DB_HOST", "localhost"),
-        "PORT": os.getenv("DB_PORT", "5432"),
+        "NAME": unquote(parsed.path.lstrip("/")),
+        "USER": unquote(parsed.username or ""),
+        "PASSWORD": unquote(parsed.password or ""),
+        "HOST": host,
+        "PORT": str(parsed.port or 5432),
+        # Re-check pooled/serverless connections (e.g. Neon) before reuse
+        "CONN_MAX_AGE": int(os.getenv("DB_CONN_MAX_AGE", "60")),
+        "CONN_HEALTH_CHECKS": True,
+        "OPTIONS": options,
     }
-}
+
+
+_database_url = os.getenv("DATABASE_URL", "").strip()
+if _database_url:
+    DATABASES = {"default": _database_from_url(_database_url)}
+else:
+    _db_options = {"sslmode": os.getenv("DB_SSLMODE")} if os.getenv("DB_SSLMODE") else {}
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.getenv("DB_NAME"),
+            "USER": os.getenv("DB_USER"),
+            "PASSWORD": os.getenv("DB_PASSWORD"),
+            "HOST": os.getenv("DB_HOST", "localhost"),
+            "PORT": os.getenv("DB_PORT", "5432"),
+            **({"OPTIONS": _db_options} if _db_options else {}),
+        }
+    }
 
 
 # Password validation
@@ -302,6 +339,16 @@ PAYMENT_INSTRUCTIONS = os.getenv("PAYMENT_INSTRUCTIONS") or (
 # ── Production hardening (active when DEBUG is off) ─────────────────────────
 # Origins allowed to POST with Django's CSRF protection (Django admin forms)
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()]
+
+# Temporary Cloudflare Quick Tunnels (*.trycloudflare.com) in local dev
+if _env_bool("ALLOW_TRYCLOUDFLARE", DEBUG):
+    if ".trycloudflare.com" not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(".trycloudflare.com")
+    CORS_ALLOWED_ORIGIN_REGEXES = [
+        r"^https://[a-zA-Z0-9-]+\.trycloudflare\.com$",
+    ]
+    if "https://*.trycloudflare.com" not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append("https://*.trycloudflare.com")
 
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"
